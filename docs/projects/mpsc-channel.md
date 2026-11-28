@@ -3,7 +3,7 @@ title: 第 51 讲 · 手写 MPSC channel
 description: 用 Mutex + Condvar 从零实现多生产者单消费者队列，并用测试驱动把语义一点点补齐。
 ---
 
-<StageHeader stage="L5 · 第 51 讲" level="★★★★☆" time="90 分钟" goal="理解队列、阻塞、背压与通道关闭的底层实现" prereq="L4 全部" />
+<StageHeader stage="L5 · 第 51 讲" level="★★★★☆" time="约 90 分钟" goal="理解队列、阻塞、背压与通道关闭的底层实现" prereq="L4 全部" />
 
 # 第 51 讲 · 手写 MPSC channel
 
@@ -165,6 +165,8 @@ cargo test
 
 <Exercise title="实现 try_recv" task="给 Receiver 增加 `pub fn try_recv(&self) -&gt; Result&lt;T, TryRecvError&gt;`，空队列返回 Empty，通道关闭返回 Disconnected，都不阻塞。" hints='["直接 lock 一次队列，不进入 Condvar 等待循环", "先尝试 pop_front，再看 senders 计数", "简单起见用 enum TryRecvError { Empty, Disconnected }"]' solution="pub enum TryRecvError { Empty, Disconnected }\n\nimpl&lt;T&gt; Receiver&lt;T&gt; {\n    pub fn try_recv(&self) -&gt; Result&lt;T, TryRecvError&gt; {\n        let mut q = self.shared.queue.lock().unwrap();\n        if let Some(v) = q.pop_front() { return Ok(v); }\n        if *self.shared.senders.lock().unwrap() == 0 {\n            Err(TryRecvError::Disconnected)\n        } else {\n            Err(TryRecvError::Empty)\n        }\n    }\n}" explain="非阻塞版本的关键就是「不 wait」，只做一次状态检查。" />
 
+<Callout type="warn" title="唤醒丢失是并发里最隐蔽的坑" text="上面的骨架把 `senders` 与 `queue` 放在两把不同的锁里：若 recv 检查完 senders 之后、进入 wait 之前恰好有发送端 drop，`notify_all` 会被错过，接收方永久阻塞。生产实现要把「队列 + 发送端计数」合成同一个 `Mutex&lt;State&gt;`，用同一把锁配 Condvar，并在持锁时 notify。建议补一条「先启动阻塞 recv，再 drop 全部 sender」的测试。" />
+
 ## 扩展挑战
 
 - 实现有界队列 `sync_channel(cap)`：需要第二个 `Condvar` 等「有空位」。
@@ -172,6 +174,6 @@ cargo test
 - 用 `AtomicUsize` 替代 `Mutex<usize>` 维护 sender 计数，比较实现复杂度。
 - 加基准测试，看看你的实现和标准库差多少。
 
-<CheckList id="mpsc-check" title="验收清单" :items='["四组测试全部通过", "能解释为什么 wait 要放在 loop 里", "知道关闭时为什么用 notify_all", "理解有界队列的背压语义"]' />
+<CheckList id="mpsc-check" title="验收清单" :items='["四组测试全部通过", "能解释为什么 wait 要放在 loop 里", "知道关闭时为什么用 notify_all", "能说清有界队列满时发送方会怎样", "跑通信号：多生产者单消费者的压力测试不丢消息、不死锁"]' />
 
-[下一讲：第 52 讲 Actor 模型与任务分发 →](/projects/actor.md) · [进入贯穿项目：KV Server 总览 →](/projects/kv/index.md)
+[上一讲：第 50 讲 →](/projects/data-engineering.md) · [下一讲：第 52 讲 Actor 模型与任务分发 →](/projects/actor.md) · [进入贯穿项目：KV Server 总览 →](/projects/kv/index.md)

@@ -3,7 +3,7 @@ title: 第 06 讲 · 指针、引用与地址
 description: 从内存地址讲到 Rust 的引用：& 取地址、* 解引用、{:p} 打印，以及为什么引用不会悬空。
 ---
 
-<StageHeader stage="L1 · 第 06 讲" level="★★☆☆☆" time="20 分钟" goal="能区分地址、指针、引用与解引用，知道引用为什么不悬空" prereq="第 05 讲 栈与堆" />
+<StageHeader stage="L1 · 第 06 讲" level="★★☆☆☆" time="约 55 分钟" goal="能区分地址、指针、引用与解引用，知道引用为什么不悬空" prereq="第 05 讲 栈与堆" />
 
 # 第 06 讲 · 指针、引用与地址
 
@@ -84,7 +84,7 @@ fn main() {
 | `&mut x` | 可变借用 | 得到可写引用，同一时刻只能有一个 |
 | `*r` | 解引用 | 顺着引用取回它指向的值 |
 | `{:p}` | 指针格式化 | 打印地址，调试时看布局用 |
-| `r.len()` | 自动解引用 | 方法调用会按需自动 `*` / `&`，不必手写 |
+| `s.len()`（s 是 `&String`） | 自动解引用 | 方法调用会按需自动 `*` / `&`，不必手写 |
 
 ```rust
 fn main() {
@@ -96,26 +96,26 @@ fn main() {
 }
 ```
 
-<Compare title="同一件事，C 与 Rust 的差别" :panels='[{"label":"C","code":"int *p = malloc(sizeof(int));\nfree(p);\nprintf(\"%d\", *p); // 悬空，未定义行为","note":"释放后还能解引用，靠人记住别用"},{"label":"Rust","code":"let r = &String::from(\"hi\"); // 临时值\n// 编译错误：temporary value dropped while borrowed","note":"编译器在编译期就拦下悬空引用"}]' note="Rust 把「别用已释放的内存」从约定变成了编译期检查。" />
+<Compare title="同一件事，C 与 Rust 的差别" :panels='[{"label":"C","code":"int *p = malloc(sizeof(int));\nfree(p);\nprintf(\"%d\", *p); // 悬空，未定义行为","note":"释放后还能解引用，靠人记住别用"},{"label":"Rust","code":"let r;\n{ let s = String::from(\"hi\"); r = &s; }\nprintln!(\"{}\", r);  // ❌ E0597：s 已销毁，编译不过","note":"编译器在编译期就拦下悬空引用"}]' note="Rust 把「别用已释放的内存」从约定变成了编译期检查。" />
 
 ## 五、为什么引用不会悬空
 
-关键在于**生命周期**：编译器给每个引用标出它能合法使用的范围，并确保这个范围不超过被引用值的存活范围。
+关键在于**生命周期**：编译器给每个引用标出它能合法使用的范围，并确保这个范围不超过被引用值的存活范围。下面这段是**故意编译不过**的示例，点「在线运行」看到 E0597 属正常，别以为自己敲错了：
 
 ```rust
 fn main() {
     let r;
     {
         let x = 5;
-        r = &x;      // x 只活到这个花括号
+        r = &x;          // x 只活到这个花括号
     }
-    // println!("{}", r); // 编译错误：x does not live long enough
+    println!("{}", r);   // ❌ E0597：x does not live long enough
 }
 ```
 
 这段在 C 里能编过、运行时随机出错；Rust 直接不给编译。规则本身不复杂，但它撑起了后面整章：[第 18 讲](/core/borrowing.md) 讲借用规则、[第 19 讲](/core/mutable-borrow.md) 讲可变借用、[第 21 讲](/core/lifetime.md) 建立生命周期直觉、[第 22 讲](/core/lifetime-annotations.md) 讲标注与省略规则。
 
-<Predict no="06-1" q="下面这段输出什么？" :options='["5", "一个地址", "编译错误：x does not live long enough", "0"]' answer="2" output="error[E0597]: `x` does not live long enough" explain="x 在内层块结束时销毁，r 却想活到外面；编译器拒绝生成悬空引用。" />
+<Predict no="06-1" q="上面那段故意报错的代码，编译器会给出什么？" :options='["正常输出 5", "输出一个地址", "编译错误：x does not live long enough", "输出 0"]' answer="2" output="error[E0597]: `x` does not live long enough" explain="x 在内层块结束时销毁，r 却想活到外面；编译器拒绝生成悬空引用。" />
 
 <Quiz no="06-2" q="关于地址、指针与引用，哪个说法正确？" :options='["&x 会复制 x 的值", "*r 是顺着引用取回它指向的值", "Rust 的引用可以随时指向已销毁的对象", "{:p} 用来打印值的十进制大小"]' answer="1" explain="& 取地址得到引用，* 解引用取回值；{:p} 打印地址；引用绝不悬空。" />
 

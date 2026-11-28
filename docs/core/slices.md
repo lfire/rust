@@ -3,7 +3,7 @@ title: 第 20 讲 · 切片 &str 与 &[T]
 description: 胖指针内存布局、UTF-8 字节索引陷阱、Deref 强制转换，以及零拷贝解析与借用规则。
 ---
 
-<StageHeader stage="L3 · 第 20 讲" level="★★★☆☆" time="25 分钟" goal="能安全地对字符串与序列做零拷贝切片" prereq="第 19 讲 可变借用与借用规则" />
+<StageHeader stage="L3 · 第 20 讲" level="★★★☆☆" time="约 65 分钟" goal="能安全地对字符串与序列做零拷贝切片" prereq="第 19 讲 可变借用与借用规则" />
 
 # 第 20 讲 · 切片 `&str` 与 `&[T]`
 
@@ -63,7 +63,7 @@ fn main() {
 
 这背后是 **Deref 强制转换（deref coercion）**：编译器在函数调用处自动把 `&Vec<T>` 转成 `&[T]`、把 `&String` 转成 `&str`。所以参数写得越宽泛，能接的调用方越多。
 
-<Callout type="tip" title="一条惯用规则" text="**只读参数写切片，需要所有权才写 `Vec<T>` / `String`**。写成 `&Vec<T>` 或 `&String` 不会更快，只会让字面量和数组传不进来 —— 这是 code review 里最常见的一条建议。" />
+<Callout type="tip" title="一条惯用规则" text="**只读参数写切片，需要所有权才写 `Vec&lt;T&gt;` / `String`**。写成 `&Vec&lt;T&gt;` 或 `&String` 不会更快，只会让字面量和数组传不进来 —— 这是 code review 里最常见的一条建议。" />
 
 ## 三、UTF-8 与中文切片陷阱
 
@@ -75,7 +75,7 @@ let s = String::from("你好世界");
 let ok = &s[0..3];       // ✅ "你"
 ```
 
-<Predict no="20-1" q="`&quot;你好世界&quot;[0..2]` 会发生什么？" :options='["返回 你", "返回空字符串", "运行时 panic：不是字符边界", "编译失败"]' answer="2" output="thread main panicked at byte index 2 is not a char boundary" explain="下标是字节位置，2 落在 你 的 UTF-8 编码中间；编译期无法判断运行时边界，所以是 panic。" />
+<Predict no="20-1" q="`&amp;&quot;你好世界&quot;[0..2]` 会发生什么？" :options='["返回 你", "返回空字符串", "运行时 panic：不是字符边界", "编译失败"]' answer="2" output="thread main panicked at byte index 2 is not a char boundary" explain="下标是字节位置，2 落在 你 的 UTF-8 编码中间；编译期无法判断运行时边界，所以是 panic。" />
 
 安全写法：
 
@@ -138,7 +138,7 @@ fn main() {
 
 <Quiz no="20-4" q="关于 UTF-8 切片，哪些说法正确？" :options='["下标是字节位置而非字符位置", "切在字符中间会运行时 panic", "s.get(a..b) 会返回 Option 而非 panic", "编译期就能保证所有切片边界合法"]' answer="0,1,2" multi="true" explain="边界依赖运行时数据，编译期无法保证；但 get 提供了不 panic 的写法。" />
 
-<FillBlank tpl="fn total(nums: &amp;___&lt;i32&gt;) -&gt; i32 {\n    nums.iter().sum()\n}" answers="[i32]" hint="参数类型要能同时接数组和 Vec 的一段借用。" explain="完整类型是 &amp;[i32]，即 i32 切片。" />
+<FillBlank tpl="fn main() {\n    let s = &quot;你好世界&quot;;\n    let first: &amp;str = s.___(0..3).unwrap();\n    println!(&quot;{}&quot;, first);\n}" answers="get" hint="想按字节下标取一段文本、又不想在边界非法时 panic，用哪个方法会返回 Option？" explain="get(0..3) 返回 Option&lt;&amp;str&gt;：边界合法时拿到「你」，越界或切在字符中间时是 None；直接写 &amp;s[0..3] 虽然也能编译，却失去了这层容错。" />
 
 <Exercise title="写一个安全的截断函数" task="实现 `fn truncate(s: &str, max_chars: usize) -&gt; &str`：返回前 max_chars 个字符组成的切片，要求不 panic（中文也要正确）。提示：用 `char_indices` 找到第 max_chars 个字符的字节位置。" hints='["char_indices().nth(max_chars) 给出下一个字符的字节下标", "如果不足 max_chars 就返回整个 s", "返回值是 &str，借用自参数"]' solution="fn truncate(s: &amp;str, max_chars: usize) -&gt; &amp;str {\n    match s.char_indices().nth(max_chars) {\n        Some((byte_idx, _)) =&gt; &amp;s[..byte_idx],\n        None =&gt; s,\n    }\n}\n\nfn main() {\n    assert_eq!(truncate(&quot;你好世界&quot;, 2), &quot;你好&quot;);\n    assert_eq!(truncate(&quot;hello&quot;, 10), &quot;hello&quot;);\n}" explain="char_indices 给出的是合法字符边界，所以切出来一定不会 panic。" />
 

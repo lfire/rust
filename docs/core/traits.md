@@ -3,13 +3,15 @@ title: 第 28 讲 · Trait：定义与实现
 description: 用 trait 描述「能做什么」，掌握默认方法、关联类型、孤儿规则、常用 trait 与 derive。
 ---
 
-<StageHeader stage="L3 · 第 28 讲" level="★★★★☆" time="30 分钟" goal="能定义 trait、为类型实现它并用 derive 获得常用能力" prereq="第 23/24 讲 struct / enum" />
+<StageHeader stage="L3 · 第 28 讲" level="★★★★☆" time="约 100 分钟" goal="能定义 trait、为类型实现它并用 derive 获得常用能力" prereq="第 23/24 讲 struct / enum" />
 
 # 第 28 讲 · Trait：定义与实现
 
 前面我们给某个类型写方法（`impl Point { ... }`）。但如果**很多不同类型都需要同一种能力**——都能被打印、都能被比较、都能被存进 KV——逐个写一遍就太散了。trait 就是把这个「共同能力」抽出来单独命名。
 
 <Callout type="idea" title="一个直觉" text="trait 像插座标准：它不关心插的是台灯还是电脑，只规定「有几个孔、电压多少」。任何类型只要按这个标准实现，就能被同一段代码使用。Rust 里没有继承，trait 是代码复用的主要手段。" />
+
+<Callout type="tip" title="100 分钟怎么花" text="**必学主线**：一、二、三、五节（定义与实现、关联类型、孤儿规则、trait 作为接口），约 60 分钟。第四节「常用 trait 与 derive」是一张可查阅的字典：第一次只要会用 #[derive(Debug, Clone)] 并知道以后去哪查，不必逐个背下来。建议分 2 次：第一次读到第三节，第二次读第四、五节并做练习。trait 是 L5 全部项目的骨架，主线部分不要跳。" />
 
 ## 一、定义与实现
 
@@ -128,7 +130,9 @@ fn main() {
 
 <Callout type="warn" title="派生不是免费的" text="`#[derive(Clone)]` 要求**所有字段**都实现 `Clone`；只要有一个字段不满足，整行就编译失败。同理 `Copy` 要求全部字段 Copy。看到 `the trait bound ... is not satisfied`，先去检查字段类型。" />
 
-### 把常用 trait 再拆细一层
+### 把常用 trait 再拆细一层（可查阅）
+
+<Callout type="note" title="这一小节是字典，不是必背清单" text="下面按用途把常用 trait 分成四组，作用是写库代码时少翻文档。第一次读只需带走「Debug / Clone 能派生，Display 要手写」这一条，其余等第 29 讲泛型、L5 项目里真的需要为自定义类型实现某个 trait 时再回来查。" />
 
 上面那张表是速查，真正容易混的是**语义边界**。按用途分四组看，写库代码时就不必每次翻文档。
 
@@ -205,7 +209,7 @@ fn main() {
 
 一句话记：**`Deref` 是隐式的、省事的；`AsRef` 是显式的、清楚的**。库代码里优先选 `AsRef`，少一点「类型怎么就变了」的意外。
 
-<Quiz no="28-5" q="想让函数同时接收 `String`、`&String` 和 `&str`，参数约束最合适的是？" :options='["`T: Display`", "`S: AsRef<str>`", "`T: Into<String>`（且不消耗入参）", "`T: Deref`"]' answer="1" explain="`AsRef<str>` 三者都实现，且只借用不转移所有权。`Into<String>` 会消耗入参，`Display` 与字符串视图无关，`Deref` 不该用作函数约束。" />
+<Quiz no="28-5" q="想让函数同时接收 `String`、`&String` 和 `&str`，参数约束最合适的是？" :options='["`Display`：只要求能打印", "`AsRef&lt;str&gt;`：三种类型都能借用、不转移所有权", "`Into&lt;String&gt;`：能转成 String（会消耗入参）", "`Deref`：只要求能解引用"]' answer="1" explain="`AsRef&lt;str&gt;` 三者都实现，且只借用不转移所有权。`Into&lt;String&gt;` 会消耗入参，`Display` 与字符串视图无关，`Deref` 不该用作函数约束。" />
 
 ## 五、trait 作为接口：为什么 L5 离不开它
 
@@ -218,7 +222,7 @@ fn run<S: Storage>(store: &mut S) {
 }
 ```
 
-<Callout type="tip" title="先读能力，再读类型" text="看到 `fn run<S: Storage>`，先理解 `Storage` 规定了哪些方法，函数体就好读了。下一讲会把 `S: Storage` 这种写法完整展开成泛型与 trait bound。" />
+<Callout type="tip" title="先读能力，再读类型" text="看到 `fn run&lt;S: Storage&gt;`，先理解 `Storage` 规定了哪些方法，函数体就好读了。下一讲会把 `S: Storage` 这种写法完整展开成泛型与 trait bound。" />
 
 <Quiz no="28-1" q="trait 里的「默认方法」作用是？" :options='["强制每个实现都必须重写", "提供可复用的默认行为，实现方可选择覆盖", "让 trait 变成泛型", "自动派生 Debug"]' answer="1" explain="默认方法让 trait 既能定义最小契约，又能提供模板逻辑（如 preview 调用 summarize）。" />
 
@@ -230,7 +234,7 @@ fn run<S: Storage>(store: &mut S) {
 
 <FillBlank tpl="#[derive(___)]\nstruct Point { x: i32 }" answers="Debug~Clone~Default~PartialEq" hint="想让花括号问号格式能打印这个结构体，需要派生哪个 trait？" explain="填 Debug 最贴合题意；Clone / Default / PartialEq 也是合法派生名。" />
 
-<Exercise title="给类型定义行为" task="定义 `trait Describable { fn describe(&self) -&gt; String; }`，为 Book 和 Movie 分别实现；再加一个带关联类型的 `trait Factory { type Item; fn make(&self) -&gt; Self::Item; }` 并给其中一个类型实现。" hints='["实现写 impl Describable for Book { ... }", "关联类型在实现块里用 type Item = 具体类型;", "两个类型都要实现同一个 trait 才能统一处理"]' solution="trait Describable { fn describe(&self) -&gt; String; }\n\nstruct Book { title: String }\nimpl Describable for Book {\n    fn describe(&self) -&gt; String { format!(&quot;书：{}&quot;, self.title) }\n}\n\ntrait Factory { type Item; fn make(&amp;self) -&gt; Self::Item; }\nstruct BookFactory;\nimpl Factory for BookFactory {\n    type Item = Book;\n    fn make(&amp;self) -&gt; Self::Item { Book { title: &quot;Rust 入门&quot;.into() } }\n}\n\nfn main() {\n    let b = BookFactory.make();\n    println!(&quot;{}&quot;, b.describe());\n}" explain="trait 把「能做什么」固定下来，具体实现各自替换 —— 下一讲会用泛型把这个思路写得更通用。" />
+<Exercise title="给类型定义行为" task="定义 `trait Describable { fn describe(&self) -&gt; String; }`，为 Book 和 Movie 分别实现；再加一个带关联类型的 `trait Factory { type Item; fn make(&self) -&gt; Self::Item; }` 并给其中一个类型实现。" hints='["实现写 impl Describable for Book { ... }", "关联类型在实现块里用 type Item = 具体类型;", "两个类型都要实现同一个 trait 才能统一处理"]' solution="trait Describable { fn describe(&self) -&gt; String; }\n\nstruct Book { title: String }\nimpl Describable for Book {\n    fn describe(&self) -&gt; String { format!(&quot;书：{}&quot;, self.title) }\n}\n\nstruct Movie { title: String }\nimpl Describable for Movie {\n    fn describe(&amp;self) -&gt; String { format!(&quot;电影：{}&quot;, self.title) }\n}\n\nfn show&lt;T: Describable&gt;(x: &amp;T) { println!(&quot;{}&quot;, x.describe()); }\n\ntrait Factory { type Item; fn make(&amp;self) -&gt; Self::Item; }\nstruct BookFactory;\nimpl Factory for BookFactory {\n    type Item = Book;\n    fn make(&amp;self) -&gt; Self::Item { Book { title: &quot;Rust 入门&quot;.into() } }\n}\n\nfn main() {\n    let b = BookFactory.make();\n    let m = Movie { title: &quot;星际穿越&quot;.into() };\n    show(&amp;b);          // 同一个函数处理两个不同类型\n    show(&amp;m);\n    println!(&quot;{}&quot;, b.describe());\n}" explain="trait 把「能做什么」固定下来，具体实现各自替换 —— 下一讲会用泛型把这个思路写得更通用。" />
 
 ## 常见坑
 
@@ -251,4 +255,4 @@ fn run<S: Storage>(store: &mut S) {
 
 <CheckList id="traits-check" title="学完本节，你应该能…" :items='["定义 trait 并为多个类型实现它", "写出带默认方法和关联类型的 trait", "说出 derive 常用 trait 各自的作用", "解释孤儿规则与 newtype 的用途", "看懂 fn run&lt;S: Storage&gt; 这类签名的意图"]' />
 
-[下一讲：泛型与 trait bound →](/core/generics.md) · [回到阶段三导览 →](/core/)
+[上一讲：第 27 讲 →](/core/error-handling.md) · [下一讲：泛型与 trait bound →](/core/generics.md) · [回到阶段三导览 →](/core/)

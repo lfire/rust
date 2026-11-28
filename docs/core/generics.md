@@ -3,7 +3,7 @@ title: 第 29 讲 · 泛型、trait bound 与 trait object
 description: 用泛型写通用代码，理解单态化零成本、impl Trait 与 dyn Trait 的取舍，以及面向 trait 的架构。
 ---
 
-<StageHeader stage="L3 · 第 29 讲" level="★★★★☆" time="35 分钟" goal="能写泛型代码并在静态/动态分发之间做选择" prereq="第 28 讲 trait" />
+<StageHeader stage="L3 · 第 29 讲" level="★★★★☆" time="约 90 分钟" goal="能写泛型代码并在静态/动态分发之间做选择" prereq="第 28 讲 trait" />
 
 # 第 29 讲 · 泛型、trait bound 与 trait object
 
@@ -58,7 +58,7 @@ fn main() {
 }
 ```
 
-<Callout type="tip" title="读泛型签名的顺序" text="1. 先看 `<T, U>` 有哪些类型参数 → 2. 再看每个参数的 bound → 3. 最后读函数体。`fn report<T: Debug + Clone, U: Debug>(a: &T, b: &U)` 读作：给我任意能调试打印（且 T 还能克隆）的两种类型的引用。" />
+<Callout type="tip" title="读泛型签名的顺序" text="1. 先看 `&lt;T, U&gt;` 有哪些类型参数 → 2. 再看每个参数的 bound → 3. 最后读函数体。`fn report&lt;T: Debug + Clone, U: Debug&gt;(a: &T, b: &U)` 读作：给我任意能调试打印（且 T 还能克隆）的两种类型的引用。" />
 
 ## 三、`where` 与多重约束
 
@@ -186,7 +186,9 @@ fn main() {
 
 ## 八、面向 trait 架构
 
-[KV 第 1 步](/projects/kv/1-memory.md) 的 `Storage` 与 `CommandService`、[KV 第 4 步](/projects/kv/4-refactor.md) 的控制反转、[第 49 讲 数据工具](/projects/sql-data-tool.md) 的数据源抽象，用的都是这一讲的组合：**trait 定契约 + 泛型/t dyn 选分发方式 + 依赖注入换实现**。
+[KV 第 1 步](/projects/kv/1-memory.md) 的 `Storage` 与 `CommandService`、[KV 第 4 步](/projects/kv/4-refactor.md) 的控制反转、[第 49 讲 数据工具](/projects/sql-data-tool.md) 的数据源抽象，用的都是这一讲的组合：**trait 定契约 + 泛型 / dyn 选分发方式 + 依赖注入换实现**。
+
+下面两段是**架构示意**（`Storage` / `Command` / `Response` 等类型来自 KV 项目，此处只展示签名与分发方式，不能直接编译）：
 
 ```rust
 // 编译期分发：换存储实现，调用代码一行不改
@@ -208,9 +210,9 @@ let store: Box<dyn Storage> = if cfg.use_disk {
 
 <Predict no="29-4" q="`fn double(x: impl Into&lt;i32&gt;) -&gt; i32 { x.into() * 2 }` 用 `double(3u8)` 能通过编译吗？" :options='["能，u8 实现了 Into&lt;i32&gt;", "不能，u8 没有实现 Into&lt;i32&gt;", "能但会溢出", "能编译但运行时 panic"]' answer="0" output="6" explain="u8 → i32 是标准库提供的 From 实现，因此 Into&lt;i32&gt; 成立；输出 6。" />
 
-<FillBlank tpl="fn report&lt;T, U&gt;(a: &amp;T, b: &amp;U) -&gt; String\n___\n    T: Debug + Clone,\n    U: Debug,\n{\n    format!(&quot;{:?} {:?}&quot;, a, b)\n}" answers="where" hint="约束比较多时，把 bound 写在函数签名后面的关键字。" explain="where 子句让多参数、多约束的签名更易读，也能约束复合类型。" />
+<FillBlank tpl="use std::fmt::Debug;\n\nfn report&lt;T, U&gt;(a: &amp;T, b: &amp;U) -&gt; String\n___\n    T: Debug + Clone,\n    U: Debug,\n{\n    format!(&quot;{:?} {:?}&quot;, a, b)\n}" answers="where" hint="约束比较多时，把 bound 写在函数签名后面的关键字。" explain="where 子句让多参数、多约束的签名更易读，也能约束复合类型。" />
 
-<Exercise title="把 KV 存储做成可混装" task="定义 `trait Storage { fn get(&self, k: &str) -&gt; Option&lt;String&gt;; }`，实现 `MemTable` 与 `FileTable` 两个类型；写两个函数：`fn count_keys&lt;S: Storage&gt;(s: &S) -&gt; usize`（泛型）和 `fn build_all() -&gt; Vec&lt;Box&lt;dyn Storage&gt;&gt;`（动态分发），并说明为什么后者不能用泛型返回值。" hints='["count_keys 可以再给 Storage 加 keys() 方法", "build_all 要在同一个 Vec 里放两种类型", "泛型返回值 impl Trait 要求所有分支同一具体类型"]' solution="trait Storage {\n    fn get(&amp;self, k: &amp;str) -&gt; Option&lt;String&gt;;\n    fn keys(&amp;self) -&gt; Vec&lt;String&gt;;\n}\n\nfn count_keys&lt;S: Storage&gt;(s: &amp;S) -&gt; usize { s.keys().len() }\n\nfn build_all() -&gt; Vec&lt;Box&lt;dyn Storage&gt;&gt; {\n    vec![Box::new(MemTable::default()), Box::new(FileTable::new())]\n}" explain="泛型版本可被内联，动态分发版本换来异构集合 —— 这正是选型表里的那条分界线。" />
+<Exercise title="把 KV 存储做成可混装" task="定义 `trait Storage { fn get(&self, k: &str) -&gt; Option&lt;String&gt;; }`，实现 `MemTable` 与 `FileTable` 两个类型；写两个函数：`fn count_keys&lt;S: Storage&gt;(s: &S) -&gt; usize`（泛型）和 `fn build_all() -&gt; Vec&lt;Box&lt;dyn Storage&gt;&gt;`（动态分发），并说明为什么后者不能用泛型返回值。" hints='["count_keys 可以再给 Storage 加 keys() 方法", "build_all 要在同一个 Vec 里放两种类型", "泛型返回值 impl Trait 要求所有分支同一具体类型"]' solution="trait Storage {\n    fn get(&amp;self, k: &amp;str) -&gt; Option&lt;String&gt;;\n    fn keys(&amp;self) -&gt; Vec&lt;String&gt;;\n}\n\n#[derive(Default)] struct MemTable;\nstruct FileTable;\nimpl FileTable { fn new() -&gt; Self { FileTable } }\nimpl Storage for MemTable {\n    fn get(&amp;self, _: &amp;str) -&gt; Option&lt;String&gt; { None }\n    fn keys(&amp;self) -&gt; Vec&lt;String&gt; { vec![] }\n}\nimpl Storage for FileTable {\n    fn get(&amp;self, _: &amp;str) -&gt; Option&lt;String&gt; { None }\n    fn keys(&amp;self) -&gt; Vec&lt;String&gt; { vec![] }\n}\n\nfn count_keys&lt;S: Storage&gt;(s: &amp;S) -&gt; usize { s.keys().len() }\n\nfn build_all() -&gt; Vec&lt;Box&lt;dyn Storage&gt;&gt; {\n    vec![Box::new(MemTable::default()), Box::new(FileTable::new())]\n}" explain="泛型版本可被内联，动态分发版本换来异构集合 —— 这正是选型表里的那条分界线。" />
 
 ## 常见坑
 

@@ -3,9 +3,11 @@ title: 第 52 讲 · Actor 模型与任务分发
 description: 用 tokio channel 实现最小 Actor、worker pool 与监督重启，对比共享状态方案。
 ---
 
-<StageHeader stage="L5 · 第 52 讲" level="★★★★☆" time="65 分钟" goal="用消息驱动替代共享可变状态" prereq="第 51 讲 手写 MPSC + L4 并发" />
+<StageHeader stage="L5 · 第 52 讲" level="★★★★☆" time="约 65 分钟" goal="用消息驱动替代共享可变状态" prereq="第 51 讲 手写 MPSC + L4 并发" />
 
 # 第 52 讲 · Actor 模型与任务分发
+
+<Callout type="note" title="本讲是架构推演，重点在职责边界" text="Actor 这一讲给的是任务分发与监督的骨架片段，不是一份能直接 cargo run 的完整服务。请把注意力放在「每个 actor 只管自己的邮箱与状态」和「失败时谁来重启」这两个决策上，能画出流程就达标；可运行的并发骨架在 [第 35 讲](/concurrency/channels.md) 与 [第 51 讲](/projects/mpsc-channel.md)。" />
 
 [第 51 讲 手写 MPSC channel](/projects/mpsc-channel.md) 造了消息传递的「管道」，这一讲用它来组织**程序结构**：把状态关进一个任务里，外部只能通过消息与它交互 —— 这就是 Actor 模型。
 
@@ -20,7 +22,7 @@ Actor 的好处是**状态天然单线程**：任务内部顺序处理消息，�
 
 <ConceptDiagram type="thread" title="多个生产者 → 有界 mailbox → 单个 Actor 任务顺序处理私有状态" />
 
-<Callout type="idea" title="和前面知识的联系" text="Actor 就是「一个持有私有状态的循环 + 一个 mpsc::Receiver」。[第 44 讲 图片服务器](/projects/image-server.md) 的缓存若改成 Actor，就不需要 `Mutex<HashMap>`；[KV 第 4 步 Pub/Sub](/projects/kv/4-refactor.md) 的事件总线也可以用同样的骨架。" />
+<Callout type="idea" title="和前面知识的联系" text="Actor 就是「一个持有私有状态的循环 + 一个 mpsc::Receiver」。[第 44 讲 图片服务器](/projects/image-server.md) 的缓存若改成 Actor，就不需要 `Mutex&lt;HashMap&gt;`；[KV 第 4 步 Pub/Sub](/projects/kv/4-refactor.md) 的事件总线也可以用同样的骨架。" />
 
 ## 依赖
 
@@ -112,6 +114,8 @@ async fn main() -> Result<()> {
 
 ## worker pool
 
+> 这是**第二个独立示例**：请放进新的文件单独运行，不要和上一段的 `main` 放在同一个 `main.rs`。`Job` 是业务任务类型、`handle` 是处理函数，按你的场景替换即可。
+
 ```rust
 async fn worker(id: usize, mut rx: mpsc::Receiver<Job>) {
     while let Some(job) = rx.recv().await {
@@ -134,6 +138,7 @@ async fn main() {
             }
         });
     }
+    let jobs: Vec<Job> = (0..8).map(|i| Job { id: i }).collect();
     for j in jobs { tx.send(j).await.unwrap(); }   // 满时阻塞 = 背压
     drop(tx);
 }
@@ -155,7 +160,7 @@ async fn main() {
 
 <Quiz no="52-2" q="ask 模式里的 oneshot::Sender 作用是？" :options='["广播消息", "给单条消息带回一次回复", "限制邮箱容量", "替代 mpsc"]' answer="1" explain="请求消息自带回复通道，Actor 处理完把结果 send 回去，调用方 await 那个 oneshot。" />
 
-<Exercise title="加一个监督者" task="给 spawn_counter 加一个 `JoinHandle`，另起一个监控任务：Actor 因 panic 退出时打印日志并重新 spawn 一个计数器（状态从 0 开始），同时说明生产环境如何持久化状态以便恢复。" hints='["tokio::spawn 返回 JoinHandle，await 得到 Result&lt;_, JoinError&gt;", "JoinError::is_panic() 判断是否为 panic", "恢复状态需要事件溯源或快照，不能只靠内存"]' solution="let handle = tokio::spawn(actor_loop(rx));\ntokio::spawn(async move {\n    if let Err(e) = handle.await {\n        if e.is_panic() { tracing::error!(&quot;Actor panic，准备重启&quot;); }\n        // 重建：spawn_counter() 并从快照 / 事件日志恢复 value\n    }\n});" explain="内存状态 panic 后不可恢复，生产要么持久化事件日志重放，要么把状态放外部存储 —— 这是 Actor 模型最常被忽略的一环。" />
+<Exercise title="加一个监督者" task="给 spawn_counter 加一个 `JoinHandle`，另起一个监控任务：Actor 因 panic 退出时打印日志并重新 spawn 一个计数器（状态从 0 开始），同时说明生产环境如何持久化状态以便恢复。" hints='["tokio::spawn 返回 JoinHandle，await 得到 Result&lt;_, JoinError&gt;", "JoinError::is_panic() 判断是否为 panic", "恢复状态需要事件溯源或快照，不能只靠内存"]' solution="// 1) 让 spawn_counter 把 tokio::spawn 的 JoinHandle 一起交出来，才能监控 panic\nfn spawn_counter() -&gt; (CounterHandle, tokio::task::JoinHandle&lt;()&gt;) {\n    let (tx, mut rx) = mpsc::channel::&lt;Msg&gt;(64);\n    let handle = tokio::spawn(async move {\n        let mut value: u32 = 0;\n        while let Some(msg) = rx.recv().await {\n            match msg {\n                Msg::Inc(n) =&gt; value += n,\n                Msg::Reset =&gt; value = 0,\n                Msg::Get { reply } =&gt; { let _ = reply.send(value); }\n            }\n        }\n    });\n    (CounterHandle { tx }, handle)\n}\n\n// 2) 监督任务：panic 后重建，状态从 0 开始\nlet (counter, handle) = spawn_counter();\ntokio::spawn(async move {\n    if let Err(e) = handle.await {\n        if e.is_panic() { tracing::error!(&quot;Actor panic，准备重启&quot;); }\n        let _ = spawn_counter();   // 生产环境应从快照 / 事件日志恢复 value\n    }\n});" explain="内存状态 panic 后不可恢复，生产要么持久化事件日志重放，要么把状态放外部存储 —— 这是 Actor 模型最常被忽略的一环。" />
 
 ## 常见坑
 
@@ -175,6 +180,6 @@ async fn main() {
 - 把 [KV 第 4 步 Pub/Sub](/projects/kv/4-refactor.md) 的 TopicBus 换成 Actor，比较广播实现。
 - 用 `tokio::time::timeout` 给所有 ask 加超时，并统计超时率。
 
-<CheckList id="actor-check" title="验收清单" :items='["Actor 状态是任务内局部变量、无锁", "tell 与 ask 两种消息都实现", "邮箱有界且能形成背压", "知道句柄全 drop 会导致 Actor 退出", "能说出与 Arc&lt;Mutex&gt; 的取舍"]' />
+<CheckList id="actor-check" title="验收清单" :items='["Actor 状态是任务内局部变量、无锁", "tell 与 ask 两种消息都实现", "邮箱有界且能形成背压", "知道句柄全 drop 会导致 Actor 退出", "能说出与 Arc&lt;Mutex&gt; 的取舍", "跑通信号：能画出「任务分发 → actor 处理 → 失败上报 → 监督者重启」的流程，并说清 actor 与直接 spawn 的区别"]' />
 
 [上一讲：第 51 讲 手写 MPSC →](/projects/mpsc-channel.md) · [下一讲：第 53 讲 unsafe Rust 与 FFI →](/projects/ffi.md)

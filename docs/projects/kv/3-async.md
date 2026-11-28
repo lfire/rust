@@ -3,7 +3,7 @@ title: 第 47 讲 · KV 第 3 步：TLS 与异步
 description: 生成 x509 证书、给 TCP 加 TLS、把帧读写封装成 Stream/Sink，并接入 tokio。
 ---
 
-<StageHeader stage="L5 · 第 47 讲 · KV 第 3 步" level="★★★★☆" time="100 分钟" goal="让服务加密且能异步处理大量连接" prereq="KV 第 2 步 + L4 异步" />
+<StageHeader stage="L5 · 第 47 讲 · KV 第 3 步" level="★★★★☆" time="约 100 分钟" goal="让服务加密且能异步处理大量连接" prereq="KV 第 2 步 + L4 异步" />
 
 # 第 47 讲 · KV 第 3 步：TLS 与异步
 
@@ -14,19 +14,21 @@ description: 生成 x509 证书、给 TCP 加 TLS、把帧读写封装成 Stream
 ## 一、先生成证书
 
 ```bash
+mkdir -p certs
+
 # 生成 CA 私钥与自签名证书
 openssl req -x509 -newkey rsa:4096 -nodes \
-  -keyout ca.key -out ca.pem -days 365 \
+  -keyout certs/ca.key -out certs/ca.pem -days 365 \
   -subj "/CN=MyKV-CA"
 
 # 生成服务端证书签名请求
 openssl req -newkey rsa:4096 -nodes \
-  -keyout server.key -out server.csr \
+  -keyout certs/server.key -out certs/server.csr \
   -subj "/CN=localhost"
 
 # 用 CA 签发，带上 SAN（现代 TLS 校验必需）
-openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key \
-  -CAcreateserial -out server.pem -days 365 \
+openssl x509 -req -in certs/server.csr -CA certs/ca.pem -CAkey certs/ca.key \
+  -CAcreateserial -out certs/server.pem -days 365 \
   -extfile <(printf "subjectAltName=DNS:localhost,IP:127.0.0.1")
 ```
 
@@ -38,6 +40,7 @@ openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key \
 [dependencies]
 tokio-rustls = "0.25"
 rustls-pemfile = "2"
+futures = "0.3"        # Stream / Sink 封装用到
 ```
 
 ```rust
@@ -120,6 +123,8 @@ where
 写好之后，服务端主循环可以变得非常干净：
 
 ```rust
+// 架构示意：ProstStream 需要自己实现 new() 与 Sink，并在文件顶部 use futures::{StreamExt, SinkExt}；
+// 本步先看它如何把帧收发收拢成 Stream / Sink
 let mut frames = ProstStream::<_, CommandRequest, CommandResponse>::new(tls);
 while let Some(req) = frames.next().await {
     let req = req?;
@@ -138,7 +143,7 @@ while let Some(req) = frames.next().await {
 loop {
     tokio::select! {
         Some(req) = frames.next() => { /* 处理请求 */ }
-        Some(evt) = events.recv() => { /* 推送订阅消息 */ }
+        Ok(evt) = events.recv() => { /* 推送订阅消息 */ }
         _ = shutdown.changed()   => break,
     }
 }
@@ -156,8 +161,8 @@ loop {
 
 ## 本步验收
 
-<CheckList id="kv3-check" title="第 3 步验收" :items='["明文连接被拒绝，TLS 连接可用", "证书校验失败时握手终止", "帧读写已封装成 Stream / Sink", "服务能处理上百个并发连接不阻塞"]' />
+<CheckList id="kv3-check" title="第 3 步验收" :items='["明文连接被拒绝，TLS 连接可用", "证书校验失败时握手终止", "帧读写已封装成 Stream / Sink", "服务能处理上百个并发连接不阻塞", "跑通信号：TLS 握手成功，且多个连接能并发完成请求而不互相阻塞"]' />
 
 传输层就绪，接下来做一次真正的架构升级：多路复用 + 发布订阅。
 
-[按讲次顺序：第 48 讲 网络编程进阶 →](/projects/network-advanced.md) · [按 KV 贯穿线：第 55 讲 大重构与 Pub/Sub →](/projects/kv/4-refactor.md)
+[上一讲：第 46 讲 →](/projects/kv/2-network.md) · [按讲次顺序：第 48 讲 网络编程进阶 →](/projects/network-advanced.md) · [按 KV 贯穿线：第 55 讲 大重构与 Pub/Sub →](/projects/kv/4-refactor.md)

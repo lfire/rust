@@ -3,7 +3,7 @@ title: 第 60 讲 · Leptos 写前端 SPA
 description: 用纯 Rust 组件与响应式信号写一个待办 SPA，理解 CSR/SSR/水合以及与 React 的心智差异。
 ---
 
-<StageHeader stage="L5 · 第 60 讲" level="★★★★☆" time="70 分钟" goal="用 Rust 写出可交互的前端页面" prereq="L3 trait / 闭包 + 基础前端概念" />
+<StageHeader stage="L5 · 第 60 讲" level="★★★★☆" time="约 70 分钟" goal="用 Rust 写出可交互的前端页面" prereq="L3 trait / 闭包 + 基础前端概念" />
 
 # 第 60 讲 · Leptos 写前端 SPA
 
@@ -54,7 +54,10 @@ todo-leptos/
 <!-- index.html -->
 <!doctype html>
 <html>
-  <head><meta charset="utf-8"><title>Todo · Leptos</title></head>
+  <head>
+    <meta charset="utf-8"><title>Todo · Leptos</title>
+    <link data-trunk rel="rust" />   <!-- trunk 靠这行找到要编译的 crate -->
+  </head>
   <body></body>
 </html>
 ```
@@ -164,9 +167,9 @@ Leptos 支持同一份组件在三种模式间切换，配合 axum 做 SSR 时�
 
 <Quiz no="60-1" q="Leptos 里 `{move || count.get()}` 的 `move ||` 作用是什么？" :options='["只是语法糖，可以省略", "建立响应式依赖，count 变化时只更新这个位置", "把值的所有权移进闭包，之后不能再读", "开启多线程渲染"]' answer="1" explain="视图里需要闭包来保持响应式订阅；直接写 count.get() 只会取值一次。" />
 
-<Quiz no="60-2" q="`<For>` 的 `key` 为什么必须稳定？" :options='["为了好看", "列表增删时复用已有 DOM 节点、避免整段重建", "Leptos 要求 key 必须是整数", "没有实际作用"]' answer="1" explain="稳定的 key 让框架能识别「哪个元素没变」，这是细粒度更新能生效的前提。" />
+<Quiz no="60-2" q="`&lt;For&gt;` 的 `key` 为什么必须稳定？" :options='["为了好看", "列表增删时复用已有 DOM 节点、避免整段重建", "Leptos 要求 key 必须是整数", "没有实际作用"]' answer="1" explain="稳定的 key 让框架能识别「哪个元素没变」，这是细粒度更新能生效的前提。" />
 
-<Exercise title="加一个筛选切换" task="增加三个按钮（全部 / 未完成 / 已完成），用一个 `signal` 存当前筛选，让 `<For>` 的 `each` 根据筛选返回过滤后的列表；计数文案也跟着变化。" hints='["用 enum Filter { All, Active, Done } 并 derive Clone + PartialEq", "each=move || { let f = filter.get(); items.get().into_iter().filter(...).collect::&lt;Vec&lt;_&gt;&gt;() }", "按钮样式可用 class:active=move || filter.get() == Filter::All"]' solution="let (filter, set_filter) = signal(Filter::All);\nlet shown = move || {\n    let f = filter.get();\n    items.get().into_iter()\n        .filter(|t| match f {\n            Filter::All =&gt; true,\n            Filter::Active =&gt; !t.done,\n            Filter::Done =&gt; t.done,\n        })\n        .collect::&lt;Vec&lt;_&gt;&gt;()\n};\n// &lt;For each=shown key=|t| t.id let:item&gt; ..." explain="把筛选结果做成闭包，items 或 filter 任一变化都会自动重算 —— 这就是自动依赖追踪。" />
+<Exercise title="加一个筛选切换" task="增加三个按钮（全部 / 未完成 / 已完成），用一个 `signal` 存当前筛选，让 `&lt;For&gt;` 的 `each` 根据筛选返回过滤后的列表；计数文案也跟着变化。" hints='["用 enum Filter { All, Active, Done } 并 derive Clone + PartialEq", "each=move || { let f = filter.get(); items.get().into_iter().filter(...).collect::&lt;Vec&lt;_&gt;&gt;() }", "按钮样式可用 class:active=move || filter.get() == Filter::All"]' solution="#[derive(Clone, PartialEq)]\nenum Filter { All, Active, Done }\n\nlet (filter, set_filter) = signal(Filter::All);\nlet shown = move || {\n    let f = filter.get();\n    items.get().into_iter()\n        .filter(|t| match f {\n            Filter::All =&gt; true,\n            Filter::Active =&gt; !t.done,\n            Filter::Done =&gt; t.done,\n        })\n        .collect::&lt;Vec&lt;_&gt;&gt;()\n};\n// &lt;For each=shown key=|t| t.id let:item&gt; ..." explain="把筛选结果做成闭包，items 或 filter 任一变化都会自动重算 —— 这就是自动依赖追踪。" />
 
 ## 常见坑
 
@@ -186,6 +189,6 @@ Leptos 支持同一份组件在三种模式间切换，配合 axum 做 SSR 时�
 - 用 `wasm-bindgen-test` 给组件逻辑写测试。
 - 换成 Dioxus / Yew 实现同一功能，比较三者的状态模型与产物体积。
 
-<CheckList id="leptos-check" title="验收清单" :items='["trunk serve 能打开页面并交互", "添加 / 勾选 / 删除都正常", "计数文案随状态自动更新", "能解释 move || 为什么不能省", "trunk build --release 成功"]' />
+<CheckList id="leptos-check" title="验收清单" :items='["trunk serve 能打开页面并交互", "添加 / 勾选 / 删除都正常", "计数文案随状态自动更新", "能解释 move || 为什么不能省", "trunk build --release 成功", "跑通信号：trunk serve 后页面可交互，计数器更新不需要刷新"]' />
 
-[下一个项目：第 61 讲 Tauri 桌面应用 →](/projects/frontend/tauri.md)
+[上一讲：第 59 讲 →](/projects/frontend/wasm-practice.md) · [下一个项目：第 61 讲 Tauri 桌面应用 →](/projects/frontend/tauri.md)

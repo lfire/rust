@@ -3,7 +3,7 @@ title: 第 14 讲 · Cargo 与项目结构
 description: 读懂 Cargo.toml、加第一个依赖、拆分模块、写第一个单元测试。
 ---
 
-<StageHeader stage="L2 · 第 14 讲" level="★★☆☆☆" time="16 分钟" goal="能创建、组织、测试一个 Rust 项目" prereq="变量 / 函数 / 控制流" />
+<StageHeader stage="L2 · 第 14 讲" level="★★☆☆☆" time="约 40 分钟" goal="能创建、组织、测试一个 Rust 项目" prereq="变量 / 函数 / 控制流" />
 
 # 第 14 讲 · Cargo 与项目结构
 
@@ -30,7 +30,19 @@ serde_json = "1.0"
 
 ## 加一个依赖，跑起来
 
-<StepBox title="用 rand 写一个随机数小程序" :steps='[{"title":"创建项目","body":"`cargo new lucky` 然后 `cd lucky`。"},{"title":"声明依赖","body":"在 `Cargo.toml` 的 `[dependencies]` 下面添加 rand 依赖，版本写 0.8。","tip":"第一次 cargo run 时 Cargo 会自动从 crates.io 下载。"},{"title":"写代码","body":"在 `src/main.rs` 里 `use rand::Rng;` 并调用 `rand::thread_rng().gen_range(1..=100)`。"},{"title":"运行验证","body":"`cargo run`，每次应输出不同的 1 到 100 之间的数字。"}]' />
+<StepBox title="用 rand 写一个随机数小程序" :steps='[{"title":"创建项目","body":"`cargo new lucky` 然后 `cd lucky`。"},{"title":"声明依赖","body":"在 `Cargo.toml` 的 `[dependencies]` 下面添加 rand 依赖，版本写 0.8（等价命令：`cargo add rand@0.8`）。","tip":"第一次 cargo run 时 Cargo 会自动从 crates.io 下载。"},{"title":"写代码","body":"在 `src/main.rs` 里 `use rand::Rng;` 并调用 `rand::thread_rng().gen_range(1..=100)`。"},{"title":"运行验证","body":"`cargo run`，每次应输出不同的 1 到 100 之间的数字。"}]' />
+
+照着改完的 `Cargo.toml` 长这样（新建项目时把 `[package]` 里的 name 换成 `lucky`）：
+
+```toml
+[package]
+name = "lucky"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+rand = "0.8"
+```
 
 ```rust
 use rand::Rng;
@@ -41,6 +53,8 @@ fn main() {
     println!("今天的幸运数字是 {}", n);
 }
 ```
+
+这段代码用了第三方 crate，Rust Playground 装不了 `rand`，请在本地项目里执行 `cargo run`。
 
 从建项目到跑起来，一次完整迭代其实就这五步：
 
@@ -55,6 +69,8 @@ src/
 └── model/
     └── mod.rs     # 目录模块
 ```
+
+下面是**两个文件**的内容，按注释分别保存成 `src/math.rs` 与 `src/main.rs`，在本地 cargo 项目里运行。不要整块粘进同一个文件（会报 `file not found for module math`）；Rust Playground 只有一个文件，点「在线运行」也会得到这个报错，属正常。
 
 ```rust
 // src/math.rs
@@ -98,13 +114,14 @@ mod tests {
 }
 ```
 
-运行 `cargo test`。`#[cfg(test)]` 表示这段只在测试时编译；`assert_eq!` 不相等就 panic 并打印两边的值。
+把上面这段放进 `src/lib.rs`（或 `src/main.rs`）末尾，再运行 `cargo test`。`#[cfg(test)]` 表示这段只在测试时编译；`assert_eq!` 不相等就 panic 并打印两边的值。
 
 ## 常用命令速查
 
 | 命令 | 作用 |
 | --- | --- |
 | `cargo new` / `cargo init` | 新建项目 / 在当前目录初始化 |
+| `cargo add <crate>` | 添加依赖，自动写入 `Cargo.toml` |
 | `cargo check` | 快速检查能否编译（写代码时最常用） |
 | `cargo run` | 编译并运行 |
 | `cargo build --release` | 优化编译，产物在 `target/release/` |
@@ -115,9 +132,9 @@ mod tests {
 
 <Quiz no="14-1" q="关于 Cargo，下面哪个说法是错的？" :options='["依赖写在 Cargo.toml 的 [dependencies] 下", "Cargo.lock 由 Cargo 自动维护，记录精确版本", "cargo check 会生成可以直接发布的可执行文件", "pub 让模块内的项对外可见"]' answer="2" explain="cargo check 只做检查不生成二进制；要产物得用 cargo build。" />
 
-<Quiz no="14-2" q="想在 main.rs 里使用 math.rs 中的函数，需要哪两件事？" :options='["用 mod math; 声明模块", "被调函数需要用 pub 标记（跨模块可见）", "可以用 use 把路径引入作用域", "必须把 math.rs 改名为 main.rs"]' answer="0,1,2" multi="true" explain="mod 声明模块、pub 开放可见性、use 简化路径，三者各司其职。" />
+<Quiz no="14-2" q="想在 main.rs 里使用 math.rs 中的函数，哪些做法是正确的？" :options='["用 mod math; 声明模块", "被调函数需要用 pub 标记（跨模块可见）", "可以用 use 把路径引入作用域", "必须把 math.rs 改名为 main.rs"]' answer="0,1,2" multi="true" explain="mod 声明模块、pub 开放可见性、use 简化路径，三者各司其职。" />
 
-<Exercise title="给项目加个模块" task="在 cargo 项目里新建 src/greet.rs，写一个 pub fn hello(name: &str) 返回一句问候字符串，然后在 main.rs 里用 mod 和 use 调用它，最后跑 cargo run。" hints='["跨模块函数要写 pub", "参数借用一个字符串切片即可，本节照抄签名就行", "返回值类型写成 String，用 format! 宏拼接"]' solution="// src/greet.rs\npub fn hello(name: &str) -> String {\n    format!(&quot;你好，{}！欢迎学习 Rust。&quot;, name)\n}\n\n// src/main.rs\nmod greet;\nuse greet::hello;\n\nfn main() {\n    println!(&quot;{}&quot;, hello(&quot;小明&quot;));\n}" explain="沿用第 10 讲的 &str 参数与 String 返回值；背后的所有权规则会在 L3 展开。" />
+<Exercise title="给项目加个模块" task="在 cargo 项目里新建 src/greet.rs，写一个 pub fn hello(name: &str) 返回一句问候字符串，然后在 main.rs 里用 mod 和 use 调用它，最后跑 cargo run。" hints='["跨模块函数要写 pub", "参数借用一个字符串切片即可，本节照抄签名就行", "返回值类型写成 String，用 format! 宏拼接"]' solution="// src/greet.rs\npub fn hello(name: &str) -&gt; String {\n    format!(&quot;你好，{}！欢迎学习 Rust。&quot;, name)\n}\n\n// src/main.rs\nmod greet;\nuse greet::hello;\n\nfn main() {\n    println!(&quot;{}&quot;, hello(&quot;小明&quot;));\n}" explain="沿用第 10 讲的 &str 参数与 String 返回值；背后的所有权规则会在 L3 展开。" />
 
 ## 小结
 

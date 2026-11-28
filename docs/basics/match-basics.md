@@ -3,7 +3,7 @@ title: 第 13 讲 · match 与模式匹配入门
 description: match 为什么不只是 switch：穷举检查、模式能解构并绑定值、if let 简写，以及 match 本身也是表达式。
 ---
 
-<StageHeader stage="L2 · 第 13 讲" level="★★☆☆☆" time="22 分钟" goal="能写出穷举的 match、用模式绑定值、用 if let 简写" prereq="第 12 讲 控制流：if / loop / while / for" />
+<StageHeader stage="L2 · 第 13 讲" level="★★☆☆☆" time="约 70 分钟" goal="能写出穷举的 match、用模式绑定值、用 if let 简写" prereq="第 12 讲 控制流：if / loop / while / for" />
 
 # 第 13 讲 · `match` 与模式匹配入门
 
@@ -58,6 +58,8 @@ fn main() {
 ## 三、穷举检查为什么值钱
 
 `E0004` 看起来像刁难，实际是 Rust 最实用的一道保险。真正受益的场景是**枚举**：可能的情况就那么几种，编译器能一列到底。
+
+`Option<T>` 表示「可能有值，也可能没有」：`Some(值)` 是有值，`None` 是没有。这里先照抄用法，[第 24 讲](/core/enums.md) 会系统展开枚举。
 
 ```rust
 fn main() {
@@ -151,9 +153,9 @@ fn main() {
 
 <FillBlank tpl="fn main() {\n    let n = 3;\n    ___ n {\n        1 => println!(&quot;one&quot;),\n        3 => println!(&quot;three&quot;),\n        _ => println!(&quot;other&quot;),\n    }\n}" answers="match" hint="Rust 里做模式匹配的关键字，五个字母。" explain="match 必须穷举，这里用 _ 兜底；n 是 3，输出 three。" />
 
-<CodeTabs title="同一个需求，三种写法" :tabs='[{"label":"完整 match","code":"let label = match score {\n    90..=100 => \"优秀\",\n    _ => \"继续加油\",\n};","note":"能拿值，且穷举检查最完整"},{"label":"只关心一种情况","code":"if let Some(v) = maybe {\n    println!(\"{}\", v);\n}","note":"最短，但其余情况一概不处理"},{"label":"match 作为表达式","code":"let label = match score {\n    90..=100 => \"优秀\",\n    _ => \"继续加油\",\n};\nprintln!(\"{}\", label);","note":"每个分支给出同类型的值"}]' />
+<CodeTabs title="同一个需求，三种写法" :tabs='[{"label":"完整 match（执行动作）","code":"match score {\n    90..=100 => println!(\"优秀\"),\n    60..=89  => println!(\"及格\"),\n    _        => println!(\"继续加油\"),\n}","note":"穷举检查最完整，但只做事、不产生值"},{"label":"只关心一种情况","code":"if let Some(v) = maybe {\n    println!(\"{}\", v);\n}","note":"最短，但其余情况一概不处理"},{"label":"match 作为表达式","code":"let label = match score {\n    90..=100 => \"优秀\",\n    _ => \"继续加油\",\n};\nprintln!(\"{}\", label);","note":"每个分支给出同类型的值"}]' />
 
-<Exercise title="用 match 写成绩等级" task="实现 fn label(score: u32) -> String：用 match 表达式把 90 到 100 映射为「优秀」、60 到 89 映射为「及格」、其余映射为「再接再厉」，返回 String；再在 main 里用 for 打印 95、70、40 三个结果。" hints='["范围写 90..=100 和 60..=89，别漏等号", "最后用 _ 兜底", "分支都是 &str 字面量，整体转成 String 再返回"]' solution="fn label(score: u32) -&gt; String {\n    match score {\n        90..=100 =&gt; &quot;优秀&quot;,\n        60..=89 =&gt; &quot;及格&quot;,\n        _ =&gt; &quot;再接再厉&quot;,\n    }.to_string()\n}\n\nfn main() {\n    for s in [95, 70, 40] {\n        println!(&quot;{} -&gt; {}&quot;, s, label(s));\n    }\n}" explain="match 的每个分支都给出 &str，整体是一个表达式；.to_string() 把它变成拥有数据的 String 再返回。" />
+<Exercise title="用 match 写成绩等级" task="实现 fn label(score: u32) -&gt; String：用 match 表达式把 90 到 100 映射为「优秀」、60 到 89 映射为「及格」、其余映射为「再接再厉」，返回 String；再在 main 里用 for 打印 95、70、40 三个结果。" hints='["范围写 90..=100 和 60..=89，别漏等号", "最后用 _ 兜底", "分支都是 &str 字面量，整体转成 String 再返回"]' solution="fn label(score: u32) -&gt; String {\n    match score {\n        90..=100 =&gt; &quot;优秀&quot;,\n        60..=89 =&gt; &quot;及格&quot;,\n        _ =&gt; &quot;再接再厉&quot;,\n    }.to_string()\n}\n\nfn main() {\n    for s in [95, 70, 40] {\n        println!(&quot;{} -&gt; {}&quot;, s, label(s));\n    }\n}" explain="match 的每个分支都给出 &str，整体是一个表达式；.to_string() 把它变成拥有数据的 String 再返回。" />
 
 ## 七、常见坑
 
@@ -175,7 +177,7 @@ fn main() {
 | 知道穷举检查存在 | 不可达模式、全覆盖与 `#[non_exhaustive]` |
 | `if let` 的基本用法 | 与 `let else`、错误处理链式写法的配合 |
 
-<Quiz no="13-4" q="下面这段 match 会输出什么？" :options='["普通点：3 -2", "在 x 轴上，x = 3", "在 y 轴上，y = -2", "编译错误"]' answer="0" explain="point 是 (3, -2)，(0,0)、(x,0)、(0,y) 都不匹配，最后落到 (x, y) 并绑定 x=3、y=-2。" />
+<Quiz no="13-4" q="对 `let point = (3, -2);` 做下面这个 match 会输出什么？" :options='["普通点：3 -2", "在 x 轴上，x = 3", "在 y 轴上，y = -2", "编译错误"]' answer="0" explain="point 是 (3, -2)，(0,0)、(x,0)、(0,y) 都不匹配，最后落到 (x, y) 并绑定 x=3、y=-2。" />
 
 ## 小结
 

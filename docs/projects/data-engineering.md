@@ -3,7 +3,7 @@ title: 第 50 讲 · 数据工程
 description: 用 sqlx 访问关系数据库、用 DataFusion 对 CSV/Parquet 做分析型查询，理解 OLTP 与 OLAP 两种数据路径。
 ---
 
-<StageHeader stage="L5 · 第 50 讲" level="★★★★☆" time="70 分钟" goal="能按场景在关系库客户端与列式引擎之间选型" prereq="第 49 讲 SQL/CSV 工具 + L3 错误处理" />
+<StageHeader stage="L5 · 第 50 讲" level="★★★★☆" time="约 70 分钟" goal="能按场景在关系库客户端与列式引擎之间选型" prereq="第 49 讲 SQL/CSV 工具 + L3 错误处理" />
 
 # 第 50 讲 · 数据工程
 
@@ -34,12 +34,24 @@ anyhow = "1"
 
 ```bash
 cargo install sqlx-cli        # 可选：迁移与 offline 模式
-sqlite3 demo.db < init.sql    # 准备测试数据
+sqlite3 demo.db "select 1;"   # 确认库能建出来；表由下面的 init() 创建
+mkdir -p data
+cat > data/orders.csv <<'CSV'
+customer,amount
+小明,128.5
+小红,42
+小明,76
+小刚,210
+CSV
 ```
+
+`data/orders.csv` 的表头与列顺序要和 `register_csv` 里的字段一致（内容见本节末尾的示例）。
 
 <StepBox title="分步实现" :steps='[{"title":"建表与连接池","body":"`SqlitePoolOptions::new().max_connections(5).connect(...)`，用 migrate 建表。","tip":"连接池是长驻对象，别每个请求建一次。"},{"title":"类型映射","body":"`#[derive(sqlx::FromRow)] struct User`，用 query_as 直接得到结构体。","tip":"字段名与列名的对应关系要显式核对。"},{"title":"参数化查询","body":"`sqlx::query(...).bind(id)`，绝不拼接 SQL 字符串。","tip":"bind 同时解决注入与类型转义。"},{"title":"事务","body":"`pool.begin()` 后在事务里多次操作，最后 commit。","tip":"错误时自动 rollback，靠 RAII 保证。"},{"title":"切到 DataFusion","body":"`SessionContext` 注册 CSV 为表，写 SQL 做聚合，collect 结果。","tip":"用 register_csv 时指定 schema 可避免类型推断偏差。"},{"title":"对比与选型","body":"同一份数据分别用两种方式算总金额，记录耗时与代码量。"}]' />
 
 ## 一、sqlx：关系库访问
+
+> 本节有两个 `#[tokio::main] async fn main()` 示例（sqlx 版与 DataFusion 版），**二选一**放进各自的文件单独运行，不要粘进同一个 `main.rs`。
 
 ```rust
 use anyhow::Result;
@@ -157,7 +169,7 @@ async fn main() -> Result<()> {
 }
 ```
 
-```bash
+```text
 # data/orders.csv
 customer,amount
 小明,128.5
@@ -200,6 +212,6 @@ customer,amount
 - 用 [第 49 讲 教学版 AST](/projects/sql-data-tool.md) 生成 SQL 交给 DataFusion 执行，串起两讲。
 - 加 `tracing` 记录每条慢查询，配 [KV 第 5 步 指标](/projects/kv/5-production.md)。
 
-<CheckList id="data-eng-check" title="验收清单" :items='["sqlx 能建表、插入、参数化查询与事务", "DataFusion 能对 CSV 做 GROUP BY 聚合", "能说出 OLTP 与 OLAP 的选型依据", "看过一次 EXPLAIN 物理计划", "没有用字符串拼接 SQL"]' />
+<CheckList id="data-eng-check" title="验收清单" :items='["sqlx 能建表、插入、参数化查询与事务", "DataFusion 能对 CSV 做 GROUP BY 聚合", "能说出 OLTP 与 OLAP 的选型依据", "看过一次 EXPLAIN 物理计划", "没有用字符串拼接 SQL", "跑通信号：DataFusion 的聚合结果与直接读 CSV 算出的值一致"]' />
 
 [上一讲：第 49 讲 SQL / CSV 工具 →](/projects/sql-data-tool.md) · [下一讲：第 51 讲 手写 MPSC channel →](/projects/mpsc-channel.md) · [回到场景地图 →](/projects/)

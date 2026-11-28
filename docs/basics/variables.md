@@ -3,7 +3,7 @@ title: 第 09 讲 · 变量、可变性与类型推导
 description: let / mut / 类型推导 / 遮蔽、标量类型、元组与数组，为字符串与所有权打底。
 ---
 
-<StageHeader stage="L2 · 第 09 讲" level="★★☆☆☆" time="16 分钟" goal="能声明变量、说清常见类型与遮蔽" prereq="第 08 讲 为什么值得学 Rust" />
+<StageHeader stage="L2 · 第 09 讲" level="★★☆☆☆" time="约 50 分钟" goal="能声明变量、说清常见类型与遮蔽" prereq="第 08 讲 为什么值得学 Rust" />
 
 # 第 09 讲 · 变量、可变性与类型推导
 
@@ -95,11 +95,21 @@ let input = "42";
 let input: i32 = input.parse().unwrap();  // 同名，类型从 &str 变成 i32；unwrap 暂照抄，第 24、27 讲展开
 ```
 
-<Predict no="09-2" q="下面这段输出什么？" :options='["6", "5", "编译错误：x 不可变", "编译错误：类型冲突"]' answer="0" output="6" explain="这里用的是遮蔽而非修改：let x = x + 1 创建了一个同名新绑定，合法且值为 6。" />
+先把这段代码跑一遍，再回答：
+
+```rust
+fn main() {
+    let x = 5;
+    let x = x + 1;
+    println!("{}", x);
+}
+```
+
+<Predict no="09-2" q="上面这段输出什么？" :options='["6", "5", "编译错误：x 不可变", "编译错误：类型冲突"]' answer="0" output="6" explain="这里用的是遮蔽而非修改：let x = x + 1 创建了一个同名新绑定，合法且值为 6。" />
 
 <FillBlank tpl="fn main() {\n    let ___ count = 0;\n    count += 1;\n    println!(&quot;{}&quot;, count);\n}" answers="mut" hint="想想「默认不可变」，要允许修改得加哪个关键字？" explain="let mut count = 0; 之后才能 count += 1。" />
 
-<Exercise title="温度转换" task="声明一个 f64 变量 celsius = 25.0，算出华氏温度 f = c * 9.0 / 5.0 + 32.0，并打印出来。" hints='["公式是 c * 9.0 / 5.0 + 32.0", "浮点数要写 25.0 而不是 25"]' solution="fn main() {\n    let celsius: f64 = 25.0;\n    let fahrenheit = celsius * 9.0 / 5.0 + 32.0;\n    println!(&quot;{} 摄氏度 = {} 华氏度&quot;, celsius, fahrenheit);\n}" explain="输出 25 摄氏度 = 77 华氏度。" />
+<Exercise title="温度转换" task="声明一个 f64 变量 celsius = 25.0，算出华氏温度 f = celsius * 9.0 / 5.0 + 32.0，并打印出来。" hints='["公式是 celsius * 9.0 / 5.0 + 32.0", "浮点数要写 25.0 而不是 25"]' solution="fn main() {\n    let celsius: f64 = 25.0;\n    let fahrenheit = celsius * 9.0 / 5.0 + 32.0;\n    println!(&quot;{} 摄氏度 = {} 华氏度&quot;, celsius, fahrenheit);\n}" explain="输出 25 摄氏度 = 77 华氏度。" />
 
 ## 小结
 
@@ -111,6 +121,6 @@ let input: i32 = input.parse().unwrap();  // 同名，类型从 &str 变成 i32�
 
 <Callout type="tip" title="下一讲预告" text="解析输入时那句 `let input: i32 = input.parse().unwrap();` 里的 `&str` 到底是什么？为什么 Rust 有两个字符串类型？[第 10 讲](/basics/strings.md) 会把「拥有 vs 借看」这条主线彻底讲清楚。" />
 
-<CheckList id="variables-check" title="学完本节，你应该能…" :items='["写出 let 和 let mut 并说明区别", "说出 i32 / u8 / f64 / bool / char 的用途", "解释为什么整数赋值需要显式转换", "用遮蔽改写一段解析输入的代码", "知道数组与 Vec 的分工，以及字符串会单独展开"]' />
+<CheckList id="variables-check" title="学完本节，你应该能…" :items='["写出 let 和 let mut 并说明区别", "说出 i32 / u8 / f64 / bool / char 的用途", "解释为什么不同整数类型之间赋值需要显式转换", "用遮蔽改写一段解析输入的代码", "知道数组与 Vec 的分工，以及字符串会单独展开"]' />
 
 [上一讲：为什么值得学 Rust →](/foundation/why-rust.md) · [下一讲：字符串 &str 与 String →](/basics/strings.md)

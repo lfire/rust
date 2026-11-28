@@ -3,9 +3,11 @@ title: 第 55 讲 · KV 第 4 步：重构与 Pub/Sub
 description: 用 yamux 做多路复用、加入事件通知与发布订阅，并完成一次不推倒重来的大重构。
 ---
 
-<StageHeader stage="L5 · 第 55 讲 · KV 第 4 步" level="★★★★★" time="110 分钟" goal="体验一次受编译器保护的架构升级" prereq="KV 第 3 步 + L3 trait object" />
+<StageHeader stage="L5 · 第 55 讲 · KV 第 4 步" level="★★★★★" time="约 110 分钟" goal="体验一次受编译器保护的架构升级" prereq="KV 第 3 步 + L3 trait object" />
 
 # 第 55 讲 · KV 第 4 步：重构与 Pub/Sub
+
+<Callout type="note" title="本讲是重构推演，跟着 KV 项目走" text="第 4 步讲的是「需求变了，架构怎么跟着改」：代码是重构前后的对比片段，用来说明哪一层被换成 trait object、Pub/Sub 为什么需要广播，不要求单独建一个可运行工程。请结合 [KV 贯穿线总览](/projects/kv/) 看五步演进；可运行与可测试的版本在 [第 46 讲](/projects/kv/2-network.md) 和 [第 56 讲](/projects/kv/5-production.md)。" />
 
 到这一步，需求变了：**一个连接上要同时跑多种交互**（普通命令 + 订阅推送），而且服务端要能主动推消息。原来的「一问一答」模型不够用了。
 
@@ -101,9 +103,11 @@ impl Notify for TopicBus {
 
 ## 四、服务端：一条逻辑流一个任务
 
+> 这一段是**架构示意**：`ProstStream` / `CommandRequest` / `CommandResponse` 来自前几步的 protobuf 生成与 Stream/Sink 封装，`Service` / `Notify` 是前面定义的 trait，`Response::Event` 是本步新加的响应变体（需同步扩展第 45 讲的 `Response` 枚举）。它用来展示分层之后调用链怎么变短，不是可以直接复制编译的完整文件。
+
 ```rust
 async fn handle_stream<S, N>(
-    stream: yamux::Stream,
+    stream: tokio_yamux::Stream,   // 对应 Cargo.toml 里的 tokio-yamux
     service: Arc<tokio::sync::Mutex<Service<S>>>,
     bus: Arc<N>,
 ) where
@@ -116,10 +120,10 @@ async fn handle_stream<S, N>(
         let req = match req { Ok(r) => r, Err(e) => { tracing::warn!("{}", e); break; } };
 
         if let Command::Subscribe { topic } = &req {
-            let mut rx = bus.subscribe_for(topic);   // 由 TopicBus 提供
+            let mut rx = bus.subscribe(topic);   // TopicBus 只提供 subscribe
             loop {
                 tokio::select! {
-                    Some(Ok(value)) = rx.recv() => {
+                    Ok(value) = rx.recv() => {
                         if frames.send(Response::Event(value)).await.is_err() { return; }
                     }
                     maybe = frames.next() => {
@@ -153,8 +157,8 @@ async fn handle_stream<S, N>(
 
 ## 本步验收
 
-<CheckList id="kv4-check" title="第 4 步验收" :items='["Publish / Subscribe 命令可用", "一条连接上能同时跑命令流与订阅流", "前 3 步的全部测试仍然通过", "锁的作用域不覆盖网络 IO"]' />
+<CheckList id="kv4-check" title="第 4 步验收" :items='["Publish / Subscribe 命令可用", "一条连接上能同时跑命令流与订阅流", "前 3 步的全部测试仍然通过", "锁的作用域不覆盖网络 IO", "跑通信号：能说清这次重构把哪一层换成了 trait object，以及 Pub/Sub 为什么需要广播而不是单播"]' />
 
 架构已经稳了，KV Server 还差最后一步：把它变成一个「能上线、能维护」的项目。
 
-[下一讲：第 56 讲 KV 第 5 步 生产化 →](/projects/kv/5-production.md)
+[上一讲：第 54 讲 →](/projects/pyo3.md) · [下一讲：第 56 讲 KV 第 5 步 生产化 →](/projects/kv/5-production.md)

@@ -3,7 +3,7 @@ title: 第 12 讲 · 控制流：if / loop / while / for
 description: 条件分支、三种循环、范围与迭代器、break / continue 与循环标签；match 留给下一讲。
 ---
 
-<StageHeader stage="L2 · 第 12 讲" level="★★☆☆☆" time="17 分钟" goal="能写分支、循环与循环控制" prereq="第 11 讲 函数、语句与表达式" />
+<StageHeader stage="L2 · 第 12 讲" level="★★☆☆☆" time="约 45 分钟" goal="能写分支、循环与循环控制" prereq="第 11 讲 函数、语句与表达式" />
 
 # 第 12 讲 · 控制流：`if` / `loop` / `while` / `for`
 
@@ -34,7 +34,7 @@ fn main() {
 let label = if score >= 60 { "pass" } else { "fail" };
 ```
 
-<Quiz no="12-1" q="下面哪段代码在 Rust 里能编译？" :options='["用整数 1 直接当 if 的条件", "用值为 0 的整数变量当 if 的条件", "if true { 1 } else { 2 }; 两个分支都是整数", "let x = if true { 1 } else { 字符串 }; 两个分支类型不同"]' answer="2" explain="条件必须是 bool；if 作为表达式时两个分支必须同类型。选项 3 两边都是整数，合法。" />
+<Quiz no="12-1" q="下面哪段代码在 Rust 里能编译？" :options='["用整数 1 直接当 if 的条件", "用值为 0 的整数变量当 if 的条件", "if true { 1 } else { 2 }; 两个分支都是整数", "let x = if true { 1 } else { \"x\" }; 两个分支类型不同"]' answer="2" explain="条件必须是 bool；if 作为表达式时两个分支必须同类型。第三个选项（索引 2）两边都是整数，合法。" />
 
 ## 三种循环
 

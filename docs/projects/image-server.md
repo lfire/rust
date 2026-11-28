@@ -3,7 +3,7 @@ title: 第 44 讲 · 图片服务器
 description: 用 axum 搭一个支持缩略图与缓存的 HTTP 图片服务，理解请求响应模型与分层。
 ---
 
-<StageHeader stage="L5 · 第 44 讲" level="★★★☆☆" time="90 分钟" goal="能写出一个有路由、有缓存、有错误码的 HTTP 服务" prereq="L3 全部 + L4 线程" />
+<StageHeader stage="L5 · 第 44 讲" level="★★★☆☆" time="约 90 分钟" goal="能写出一个有路由、有缓存、有错误码的 HTTP 服务" prereq="L3 全部 + L4 线程" />
 
 # 第 44 讲 · 图片服务器
 
@@ -15,7 +15,7 @@ description: 用 axum 搭一个支持缩略图与缓存的 HTTP 图片服务，�
 - `Result` 映射到 HTTP 响应（404 / 400 / 500）
 - 图片解码 → 缩放 → 编码的完整数据流
 - 用 `Arc<Mutex<HashMap<...>>>` 做进程内缓存
-- 用 `AppState` 集中管理共享状态（下一讲会把它拆成 trait 抽象的三层）
+- 用 `AppState` 集中管理共享状态（[第 45 讲](/projects/kv/1-memory.md) 起会在 KV Server 这条独立项目线里演示 trait 分层，不是接着本讲改）
 
 <ConceptDiagram type="pipeline" title="请求 → 路由 → 参数校验 → 缓存查询 → 图片处理 → 响应"
   labels="HTTP 请求::路由 / 校验|缓存查询::命中即返回|图片处理::缩放 / 滤镜|响应::Content-Type"
@@ -92,7 +92,7 @@ async fn image(
 
     let key = format!("{}:{}:{}", name, w, h);
     if let Some(data) = state.cache.lock().unwrap().get(&key).cloned() {
-        return Ok(([(header::CACHE_CONTROL, "public, max-age=3600")], data).into_response());
+        return Ok(([(header::CACHE_CONTROL, "public, max-age=3600"), (header::CONTENT_TYPE, "image/png")], data).into_response());
     }
 
     let path = state.assets.join(&name);
@@ -157,7 +157,7 @@ curl -i "http://127.0.0.1:3000/img/missing.png"     # 404
 
 <Predict no="44-3" q="请求 `/img/../../etc/passwd` 时，示例会？" :options='["读取系统文件", "返回 400 非法文件名", "返回 404", "panic"]' answer="1" output="400 Bad Request" explain="路径里含 .. 被显式拒绝 —— 这就是最基本的路径穿越防护。" />
 
-<Exercise title="加一个格式参数" task="给 Params 加 `fmt: Option&lt;String&gt;`，支持 png / jpeg 两种输出；同时把 fmt 纳入缓存 key，并设置正确的 Content-Type。" hints='["用 match fmt.as_deref() 选择 ImageFormat", "Content-Type 在缓存命中分支里也要设置", "缓存 key 变成 name:w:h:fmt"]' solution="let fmt = p.fmt.clone().unwrap_or_else(|| &quot;png&quot;.into());\nlet key = format!(&quot;{}:{}:{}:{}&quot;, name, w, h, fmt);\nlet format = match fmt.as_str() {\n    &quot;jpeg&quot; | &quot;jpg&quot; => image::ImageFormat::Jpeg,\n    _ => image::ImageFormat::Png,\n};\n// 缓存命中与未命中分支都要带上对应 Content-Type" explain="凡是影响响应体或响应头的参数，都必须进缓存键。" />
+<Exercise title="加一个格式参数" task="给 Params 加 `fmt: Option&lt;String&gt;`，支持 png / jpeg 两种输出；同时把 fmt 纳入缓存 key，并设置正确的 Content-Type。" hints='["用 match fmt.as_deref() 选择 ImageFormat", "Content-Type 在缓存命中分支里也要设置", "缓存 key 变成 name:w:h:fmt"]' solution="let fmt = p.fmt.clone().unwrap_or_else(|| &quot;png&quot;.into());\nlet key = format!(&quot;{}:{}:{}:{}&quot;, name, w, h, fmt);\nlet format = match fmt.as_str() {\n    &quot;jpeg&quot; | &quot;jpg&quot; =&gt; image::ImageFormat::Jpeg,\n    _ =&gt; image::ImageFormat::Png,\n};\n// 缓存命中与未命中分支都要带上对应 Content-Type" explain="凡是影响响应体或响应头的参数，都必须进缓存键。" />
 
 ## 生产级 Axum 的四块积木
 
@@ -169,6 +169,8 @@ curl -i "http://127.0.0.1:3000/img/missing.png"     # 404
 | State | 把连接池、配置等共享状态注入 handler | `State<AppState>` + `.with_state(pool)` |
 | IntoResponse | 统一成功与失败的出口 | `Json` / `Html` / `(StatusCode, String)` / 自定义 `AppError` |
 | Fallback | 没有任何路由匹配时的兜底 | `.fallback(handler_404)` |
+
+下面是**架构示意片段**（`resize` / `handler_404` / `state` / `TraceLayer` 都需要自己定义或引入 `tower-http`），只用来看清 Router 的组装顺序，不能直接编译：
 
 ```rust
 let app = Router::new()
@@ -194,6 +196,6 @@ let app = Router::new()
 - 用 protobuf 定义图片处理参数（原教材的做法），比较它与 query string 的取舍。
 - 加集成测试：启动 router，用 `tower::ServiceExt::oneshot` 发请求断言状态码。
 
-<CheckList id="image-check" title="验收清单" :items='["服务能启动且 /health 返回 ok", "缩放结果正确且第二次请求命中缓存", "非法参数与不存在图片返回正确状态码", "路径穿越被挡住"]' />
+<CheckList id="image-check" title="验收清单" :items='["服务能启动且 /health 返回 ok", "缩放结果正确且第二次请求命中缓存", "非法参数与不存在图片返回正确状态码", "路径穿越被挡住", "跑通信号：curl 拿到 200 与 Content-Type: image/png，缓存命中时第二次更快"]' />
 
-[下一讲：第 45 讲 KV 第 1 步 内存版与 trait 抽象 →](/projects/kv/1-memory.md) · [KV Server 贯穿线总览 →](/projects/kv/index.md)
+[上一讲：第 43 讲 →](/projects/cli-engineering.md) · [下一讲：第 45 讲 KV 第 1 步 内存版与 trait 抽象 →](/projects/kv/1-memory.md) · [KV Server 贯穿线总览 →](/projects/kv/index.md)

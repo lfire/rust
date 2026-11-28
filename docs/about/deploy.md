@@ -14,7 +14,7 @@ rust/                          # 仓库根目录
 ├── docs/                      # 【新教程】VitePress 源码
 │   ├── .vitepress/
 │   │   ├── config.mts         # 站点配置（base / 导航 / 侧栏）
-│   │   ├── components/        # 17 个交互式 Vue 组件
+│   │   ├── components/        # 27 个交互式 Vue 组件
 │   │   ├── theme/             # 自定义主题与 CSS
 │   │   └── utils.ts           # 进度存储工具
 │   ├── index.md               # 首页

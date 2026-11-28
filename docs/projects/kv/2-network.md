@@ -3,7 +3,7 @@ title: 第 46 讲 · KV 第 2 步：网络与协议帧
 description: 用 TcpListener、自定义 Frame 与 prost 编解码，把内存版升级成 client/server。
 ---
 
-<StageHeader stage="L5 · 第 46 讲 · KV 第 2 步" level="★★★★☆" time="90 分钟" goal="让客户端能通过网络调用第 1 步的 Service" prereq="KV 第 1 步 + L4 线程" />
+<StageHeader stage="L5 · 第 46 讲 · KV 第 2 步" level="★★★★☆" time="约 90 分钟" goal="让客户端能通过网络调用第 1 步的 Service" prereq="KV 第 1 步 + L4 线程" />
 
 # 第 46 讲 · KV 第 2 步：网络与协议帧
 
@@ -46,7 +46,7 @@ src/bin/kv-server.rs   # 服务端二进制
 src/bin/kv-client.rs   # 客户端二进制
 ```
 
-`src/bin/` 下的每个文件都会成为一个独立可执行文件，`cargo run --bin kv-server` 即可启动。
+`src/bin/` 下的每个文件都会成为一个独立可执行文件，`cargo run --bin kv-server` 即可启动。本步的 `decode` / `encode` 是两个占位函数，只用来演示帧收发的流程；`prost` 生成 protobuf 类型与封装 Stream/Sink 属于进阶工程内容，不在这里展开。若想继续深入，可自行补 `proto/abi.proto`、`build.rs` 与 `[build-dependencies] prost-build`。
 
 ## 帧的读写
 
@@ -157,8 +157,8 @@ async fn main() -> anyhow::Result<()> {
 
 ## 本步验收
 
-<CheckList id="kv2-check" title="第 2 步验收" :items='["客户端能通过 TCP 完成 Set / Get", "能正确处理半包、粘包与对端关闭", "帧长度有上限", "第 1 步的单元测试仍然全绿"]' />
+<CheckList id="kv2-check" title="第 2 步验收" :items='["客户端能通过 TCP 完成 Set / Get", "能正确处理半包、粘包与对端关闭", "帧长度有上限", "第 1 步的单元测试仍然全绿", "跑通信号：客户端与服务端能完成一次完整的 set / get 往返"]' />
 
 下一步给这条明文连接加 TLS，并把命令式的帧读写循环封装成 Stream / Sink。
 
-[下一讲：第 47 讲 KV 第 3 步 TLS 与异步 →](/projects/kv/3-async.md)
+[上一讲：第 45 讲 →](/projects/kv/1-memory.md) · [下一讲：第 47 讲 KV 第 3 步 TLS 与异步 →](/projects/kv/3-async.md)

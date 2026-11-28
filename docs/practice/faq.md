@@ -1,6 +1,6 @@
 ---
 title: 零基础常见问题
-description: 收集学习 Rust 最常卡住的问题：借用报错、生命周期、String、编译慢、unwap 等。
+description: 收集学习 Rust 最常卡住的问题：借用报错、生命周期、String、编译慢、unwrap 等。
 ---
 
 <StageHeader stage="附录 · 练习与速查" level="★★☆☆☆" time="随时查阅" goal="卡住时能自己找到出路" prereq="无" />
@@ -28,11 +28,11 @@ description: 收集学习 Rust 最常卡住的问题：借用报错、生命周�
 
 只读借用还活着的时候不能开可变借用。**最常见的修法是调整顺序**：让只读引用最后一次使用发生在可变借用之前（NLL 会自动在此结束借用）。详见 [可变借用与借用规则](/core/mutable-borrow.md)。
 
-<CodeTabs title="冲突与修法" :tabs='[{"label":"冲突","code":"let r1 = &s;\nlet r2 = &mut s;  // E0502\nprintln!(\"{} {}\", r1, r2);","note":"r1 后面还要用，借用不能结束"},{"label":"修好","code":"let r1 = &s;\nprintln!(\"{}\", r1);   // 最后一次使用\nlet r2 = &mut s;      // 现在合法","note":"借用范围到此为止"}]' />
+<CodeTabs title="冲突与修法" :tabs='[{"label":"冲突","code":"let r1 = &s;\nlet r2 = &mut s;  // E0502\nprintln!(\"{} {}\", r1, r2);","note":"r1 后面还要用，借用不能结束"},{"label":"修好","code":"let mut s = String::from(\"hi\");\nlet r1 = &s;\nprintln!(\"{}\", r1);   // 最后一次使用\nlet r2 = &mut s;      // 现在合法","note":"借用范围到此为止"}]' />
 
 ### Q：为什么不能返回局部变量的引用？
 
-函数返回时局部变量就销毁了，返回它的引用会造成悬空指针（`E0515`）。改成**返回拥有所有权的值**：`fn make() -> String { String::from("hi") }`。
+函数返回时局部变量就销毁了，返回它的引用会造成悬空指针（编译器先报 `E0106` 缺生命周期标注，写明后会报 `E0515`）。改成**返回拥有所有权的值**：`fn make() -> String { String::from("hi") }`。
 
 ### Q：生命周期标注 `'a` 会延长变量的寿命吗？
 

@@ -25,7 +25,7 @@ fn main() {
 }
 ```
 
-近似展开（概念示意，编译器生成的名字不同）：
+近似展开（**只是概念示意，这段用到了编译器内部的 unstable 写法，不能编译**；真实生成的名字也不同）：
 
 ```rust
 struct __Closure<'a> { factor: &'a i32 }
@@ -53,7 +53,7 @@ fn main() {
     println!("{} {}", tick(), tick());          // 1 2
 
     let s = String::from("hi");
-    let consume = move || { println!("{}", s); s.len() };  // FnOnce
+    let consume = move || { let n = s.len(); drop(s); n };  // FnOnce：drop 拿走了 s
     println!("{}", consume());
     // consume();   // ❌ 已被消耗
 }
@@ -139,6 +139,7 @@ let counts = words.iter().fold(std::collections::HashMap::new(), |mut m, w| {
 `iter()` 产出 `&i32`，`filter` 的闭包参数又是这个引用的引用，所以是 `|&&x|`。想少写一层用 `.copied()`：
 
 ```rust
+let scores = vec![58, 92, 73, 45, 88, 100];
 let passed: Vec<i32> = scores.iter().copied().filter(|&s| s >= 60).collect();
 ```
 
@@ -167,6 +168,7 @@ fn main() {
 
 ```rust
 // 手写循环
+let v = vec![1, 2, 3, 4];
 let mut sum = 0;
 for x in &v { if *x % 2 == 0 { sum += *x * 10; } }
 
@@ -182,7 +184,7 @@ let sum: i32 = v.iter().filter(|&&x| x % 2 == 0).map(|&x| x * 10).sum();
 
 <Quiz no="30-8" q="为什么迭代器的 `map` / `filter` 通常零成本？" :options='["运行时做了 JIT 编译", "泛型单态化 + 内联让整条链融合成一个循环", "它们其实不执行任何代码", "标准库用了 unsafe 跳过检查"]' answer="1" explain="适配器是泛型默认方法，编译期就能展开；前提是没有中途装箱成 dyn Iterator。" />
 
-<Exercise title="用一条链做统计" task="给 `let scores = vec![58, 92, 73, 45, 88, 100];`，用一条迭代器链求出所有及格（>= 60）分数的平均值，不要显式 for 循环；再用 `fold` 写成一次性算出 (总和, 个数) 的版本。" hints='["先 copied() 再 filter，避免双重引用", "平均值注意转 f64 并处理空列表", "fold 初始值是 (0i32, 0usize)"]' solution="fn main() {\n    let scores = vec![58, 92, 73, 45, 88, 100];\n    let passed: Vec&lt;i32&gt; = scores.iter().copied().filter(|&amp;s| s &gt;= 60).collect();\n    let avg = passed.iter().sum::&lt;i32&gt;() as f64 / passed.len() as f64;\n    println!(&quot;人数 {} 平均 {}&quot;, passed.len(), avg);\n\n    let (total, n) = scores.iter().copied().filter(|&amp;s| s &gt;= 60)\n        .fold((0i32, 0usize), |(t, c), s| (t + s, c + 1));\n    println!(&quot;{} / {}&quot;, total, n);\n}" explain="fold 版不产生中间 Vec，是迭代器零成本优势最直接的用法。" />
+<Exercise title="用一条链做统计" task="给 `let scores = vec![58, 92, 73, 45, 88, 100];`，用一条迭代器链求出所有及格（&gt;= 60）分数的平均值，不要显式 for 循环；再用 `fold` 写成一次性算出 (总和, 个数) 的版本。" hints='["先 copied() 再 filter，避免双重引用", "平均值注意转 f64 并处理空列表", "fold 初始值是 (0i32, 0usize)"]' solution="fn main() {\n    let scores = vec![58, 92, 73, 45, 88, 100];\n    let passed: Vec&lt;i32&gt; = scores.iter().copied().filter(|&amp;s| s &gt;= 60).collect();\n    let avg = passed.iter().sum::&lt;i32&gt;() as f64 / passed.len() as f64;\n    println!(&quot;人数 {} 平均 {}&quot;, passed.len(), avg);\n\n    let (total, n) = scores.iter().copied().filter(|&amp;s| s &gt;= 60)\n        .fold((0i32, 0usize), |(t, c), s| (t + s, c + 1));\n    println!(&quot;{} / {}&quot;, total, n);\n}" explain="fold 版不产生中间 Vec，是迭代器零成本优势最直接的用法。" />
 
 ## 常见坑
 
@@ -205,5 +207,8 @@ let sum: i32 = v.iter().filter(|&&x| x % 2 == 0).map(|&x| x * 10).sum();
 <CheckList id="closures-check" title="学完本节，你应该能…" :items='["写出捕获环境的闭包并判断它实现哪个 Fn trait", "解释 move 的真正作用", "用 impl Fn 把闭包传进函数或返回出来", "用一条迭代器链完成过滤、变换与聚合", "解释迭代器为什么零成本"]' />
 
 阶段三到此结束 🎉 你已经掌握了 Rust 最核心的机制。接下来把它们放到并发场景里检验。
+
+
+**L3 出口自查**：现在应该能独立修好 E0382 / E0502 / E0597 / E0106，用 `Result` 与 `?` 组织错误，用 trait 与泛型写出可复用代码，并说清何时选 `dyn Trait`。勾不满就回对应讲次重做练习 —— L4 的 `Send` / `Sync` 推导全靠这套直觉。见 [六阶段出口标准](/guide/curriculum.md)。
 
 [上篇：智能指针 →](/core/smart-pointers.md) · [进入 L4 第 31 讲：数据竞争与 Send/Sync →](/concurrency/send-sync.md)

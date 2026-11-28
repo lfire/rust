@@ -3,7 +3,7 @@ title: 第 23 讲 · struct、impl 与方法
 description: 用 struct 建模型，用 impl 加方法，掌握三种 self、可见性、更新语法与关联函数。
 ---
 
-<StageHeader stage="L3 · 第 23 讲" level="★★★☆☆" time="25 分钟" goal="能自定义数据类型并给它加上方法" prereq="第 22 讲 生命周期标注" />
+<StageHeader stage="L3 · 第 23 讲" level="★★★☆☆" time="约 80 分钟" goal="能自定义数据类型并给它加上方法" prereq="第 22 讲 生命周期标注" />
 
 # 第 23 讲 · struct、impl 与方法
 
@@ -145,7 +145,7 @@ struct Point { x: i32, y: i32 }
 
 <FillBlank tpl="impl Rect {\n    fn square(s: u32) -&gt; ___ { Self { w: s, h: s } }\n}" answers="Self" hint="关联函数返回「自己这个类型」，用四个字母的关键字。" explain="Self 指代 impl 块所属的类型，等价于写 Rect。" />
 
-<Exercise title="给待办清单建模" task="定义 `struct Todo { title: String, done: bool }`，写三个方法：`fn new(title: String) -&gt; Self`（关联函数）、`fn complete(&mut self)`、`fn summary(&self) -&gt; String`；再用 `#[derive(Debug, Clone)]` 让它可以打印和克隆。" hints='["new 是关联函数，没有 self，用 Todo::new(...) 调用", "complete 要改字段，所以是 &mut self", "summary 用 format! 拼接，注意 self.title 是 String，打印时用 &amp;self.title 或 clone"]' solution="#[derive(Debug, Clone)]\nstruct Todo { title: String, done: bool }\n\nimpl Todo {\n    fn new(title: String) -&gt; Self { Self { title, done: false } }\n    fn complete(&amp;mut self) { self.done = true; }\n    fn summary(&amp;self) -&gt; String {\n        format!(&quot;[{}] {}&quot;, if self.done { &quot;x&quot; } else { &quot; &quot; }, self.title)\n    }\n}\n\nfn main() {\n    let mut t = Todo::new(&quot;学所有权&quot;.into());\n    t.complete();\n    println!(&quot;{} / {:?}&quot;, t.summary(), t.clone());\n}" explain="L5 的待办清单项目就是从这个模型长出来的，会再加上 enum 优先级与 serde 持久化。" />
+<Exercise title="给待办清单建模" task="定义 `struct Todo { title: String, done: bool }`，写三个方法：`fn new(title: String) -&gt; Self`（关联函数）、`fn complete(&mut self)`、`fn summary(&self) -&gt; String`；再用 `#[derive(Debug, Clone)]` 让它可以打印和克隆。" hints='["new 是关联函数，没有 self，用 Todo::new(...) 调用", "complete 要改字段，所以是 &mut self", "summary 用 format! 拼接；format! 会自动借用，直接写 self.title 即可"]' solution="#[derive(Debug, Clone)]\nstruct Todo { title: String, done: bool }\n\nimpl Todo {\n    fn new(title: String) -&gt; Self { Self { title, done: false } }\n    fn complete(&amp;mut self) { self.done = true; }\n    fn summary(&amp;self) -&gt; String {\n        format!(&quot;[{}] {}&quot;, if self.done { &quot;x&quot; } else { &quot; &quot; }, self.title)\n    }\n}\n\nfn main() {\n    let mut t = Todo::new(&quot;学所有权&quot;.into());\n    t.complete();\n    println!(&quot;{} / {:?}&quot;, t.summary(), t.clone());\n}" explain="L5 的待办清单项目就是从这个模型长出来的，会再加上 enum 优先级与 serde 持久化。" />
 
 ## 补充：部分移动与引用字段
 
@@ -175,7 +175,7 @@ fn main() {
 | 确实要一份独立数据 | `let name = u.name.clone();` |
 | 整体移走、之后不再用 `u` | `let User { name, age } = u;`（解构写法见 [第 25 讲](/core/patterns.md)） |
 
-<Callout type="idea" title="字段里放引用会怎样" text="写成 `struct User<'a> { name: &'a str }` 是合法的，但必须补上生命周期参数 `'a`，告诉编译器「这个名字至少和结构体活一样久」。这正是 [第 22 讲](/core/lifetime-annotations.md) 处理的问题。业务代码里更省心的做法通常是让结构体拥有 `String`，只在需要临时视图时借用出去。" />
+<Callout type="idea" title="字段里放引用会怎样" text="写成 `struct User&lt;'a&gt; { name: &'a str }` 是合法的，但必须补上生命周期参数 `'a`，告诉编译器「这个名字至少和结构体活一样久」。这正是 [第 22 讲](/core/lifetime-annotations.md) 处理的问题。业务代码里更省心的做法通常是让结构体拥有 `String`，只在需要临时视图时借用出去。" />
 
 <Quiz no="23-5" q="`let name = u.name;`（name 是 String）之后，下列哪项仍可编译？" :options='["用 Debug 打印整个结构体 u", "读取另一个字段 u.age", "再读一次已移走的 u.name", "以上全部"]' answer="1" explain="只有未移动的字段还能用；整体借用（Debug 打印）与已移动字段都会触发 E0382。" />
 

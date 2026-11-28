@@ -1,13 +1,13 @@
 ---
 title: 语法速查表
-description: 一页查完 Rust 常用语法：变量、类型、所有权、控制流、错误处理、trait、并发。
+description: 一页查完 Rust 常用语法，外加十个高频工程取舍的决策索引。
 ---
 
-<StageHeader stage="附录 · 练习与速查" level="★☆☆☆☆" time="随时查阅" goal="写代码卡住时快速找到正确写法" prereq="无" />
+<StageHeader stage="附录 · 练习与速查" level="★☆☆☆☆" time="随时查阅" goal="写代码卡住时找到正确写法，做取舍时找到判断标准" prereq="无" />
 
 # 语法速查表
 
-这一页不讲解，只给「长什么样」。建议收藏，写代码时随手查。
+前半页不讲解，只给「长什么样」，写代码卡住时随手查；末尾另有一张**工程取舍速查**，把散落在 66 讲里的判断标准集中起来，做设计决策时翻它。
 
 ## 变量与类型
 
@@ -43,7 +43,7 @@ description: 一页查完 Rust 常用语法：变量、类型、所有权、控�
 
 <ConceptDiagram type="borrow" title="借用规则一图速记" />
 
-<Callout type="warn" title="报错速查" text="E0382 = 使用了已移动的值；E0502 = 只读借用与可变借用冲突；E0597 = 值活得不够久；E0515 = 不能返回局部变量的引用；E0308 = 类型不匹配（常见于末尾多写了分号）。" />
+<Callout type="warn" title="报错速查" text="E0382 = 使用了已移动的值；E0502 = 只读借用与可变借用冲突；E0597 = 值活得不够久；E0106 = 返回引用缺生命周期标注；E0515 = 不能返回局部变量的引用；E0308 = 类型不匹配（常见于末尾多写了分号）。" />
 
 ## 函数、控制流与匹配
 
@@ -93,7 +93,7 @@ v.push(4);
 v.get(10);                       // Option，越界不 panic
 for x in &v { }                  // 借用
 for x in &mut v { *x += 1; }     // 可变借用
-for x in v { }                   // 消耗所有权
+for x in v.clone() { }           // 用克隆，后面还能继续用 v
 
 let out: Vec<i32> = v.iter()
     .filter(|&&x| x > 1)
@@ -171,5 +171,25 @@ fn main() {
 ```
 
 <ConceptDiagram type="async" title="Future / executor / Waker 的关系" />
+
+
+## 工程取舍速查：十个判断点
+
+语法写错编译器会告诉你，**取舍做错编译器一声不吭**。下面十行是这套教程里分散讲过的高频决策，集中放在这里当索引：每行给出判断标准和回看位置，不引入新知识点。
+
+| 遇到这个选择 | 判断标准 | 回哪讲 |
+| --- | --- | --- |
+| 字段用 `String` 还是 `&str` | 业务模型优先拥有所有权；只有零拷贝解析、临时视图才用引用字段，否则生命周期会「传染」到整个类型 | [第 22 讲](/core/lifetime-annotations.md) |
+| 参数用 `T`、`&T` 还是 `&mut T` | 要拿走所有权 / 只读借用 / 独占修改；别为了少写一个 `&` 到处 clone | [第 18–19 讲](/core/borrowing.md) |
+| 该 `clone` 还是改签名借用 | 先看能不能改成借用；clone 是显式成本，只在确实需要独立所有权时用 | [第 17 讲](/core/copy-drop.md) |
+| 返回 `Result` 还是 `Option` | 失败需要带原因 → `Result`；只是「可能没有」→ `Option`；写库别把错误擦成一个 `String` | [第 24 讲](/core/enums.md) · [第 27 讲](/core/error-handling.md) |
+| 泛型还是 `dyn Trait` | 类型集合固定、要单态化性能 → 泛型；异构集合、插件、运行时替换 → 动态分发 | [第 29 讲](/core/generics.md) |
+| `Arc` + `Mutex` 还是 channel | 大家改同一份数据 → 锁；流水线与职责分层 → 消息；先想想能否用所有权彻底避开共享 | [第 33 讲](/concurrency/shared-state.md) · [第 35 讲](/concurrency/channels.md) |
+| 该不该 `async` | IO 密集、并发量大才值得；CPU 密集交给 `spawn_blocking`；同步 IO 混进 tokio 会拖垮 worker | [第 38 讲](/concurrency/async-io.md) |
+| 依赖怎么选 | 看维护活跃度、与运行时生态是否配套、许可证与出错代价，不是 star 数或 API 长短 | [第 57 讲 选型六问](/projects/production.md) |
+| 要不要 `unsafe` | 只有能用 `// SAFETY:` 写清证明时才用；类型、借用与生命周期检查照常生效 | [第 53 讲](/projects/ffi.md) |
+| 性能怎么优化 | 测量 → 定位热点（计算 / 锁 / 分配 / IO）→ 只改一处 → 复测，别凭感觉换数据结构 | [第 56 讲](/projects/kv/5-production.md) · [第 57 讲](/projects/production.md) |
+
+<Callout type="idea" title="怎么用这张表" text="它不是要背的清单，是判断题的答案索引。做设计决策时先自己给一个理由，再对照这一行看差在哪；能合上页面解释每一行的「为什么」，就接近 [第 66 讲通关验收](/projects/embedded.md) 里那 13 条能力了。想检验自己，去做 [综合自测的 A-21～A-26 工程判断题](/practice/)。" />
 
 <Callout type="tip" title="查不到时" text="用左侧搜索框搜关键词，或回到 [综合自测](/practice/) 定位薄弱章节。Rust 官方的 Standard Library 文档和 Rust Book 也是很好的补充。" />

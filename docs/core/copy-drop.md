@@ -3,7 +3,7 @@ title: 第 17 讲 · Copy、Clone 与自动 drop
 description: 为什么整数赋值不移动、Copy 与 Clone 的界限、手动实现 Drop 与作用域释放顺序。
 ---
 
-<StageHeader stage="L3 · 第 17 讲" level="★★★☆☆" time="25 分钟" goal="判断一个类型是移动、复制还是克隆，并说清释放时机" prereq="第 16 讲 所有权与 Move" />
+<StageHeader stage="L3 · 第 17 讲" level="★★★☆☆" time="约 75 分钟" goal="判断一个类型是移动、复制还是克隆，并说清释放时机" prereq="第 16 讲 所有权与 Move" />
 
 # 第 17 讲 · Copy、Clone 与自动 drop
 
@@ -74,6 +74,8 @@ Rust 的哲学是：**昂贵的操作应该显眼**。字符串复制可能涉�
 
 自己实现 `Clone`：
 
+下面这段用了自定义类型和 `impl` 的写法，[第 23 讲](/core/struct-enum.md) 与 [第 28 讲](/core/traits.md) 才展开；这里只看 `clone()` 在什么时候被调用，先照抄。
+
 ```rust
 #[derive(Debug)]
 struct Point { x: i32, y: i32 }
@@ -92,7 +94,7 @@ fn main() {
 }
 ```
 
-`#[derive(Clone)]` 本质就是自动生成上面这段（逐字段调用 `clone()`）。而 `Copy` 是标记 trait，没有方法可写，只有 `#[derive(Copy)]` 加上 `Clone`：
+`#[derive(Clone)]` 本质就是自动生成上面这段（逐字段调用 `clone()`）。而 `Copy` 是编译器认识的一种标记（trait 到第 28 讲展开），没有方法可写，只有 `#[derive(Copy)]` 加上 `Clone`：
 
 ```rust
 #[derive(Copy, Clone, Debug)]
@@ -143,6 +145,7 @@ fn main() {
 想在一块作用域中间就释放，用 `std::mem::drop(x)`（它只是个空函数，靠**移动进去再立即离开作用域**实现）：
 
 ```rust
+// 示意：acquire_lock 代表任意「拿到锁」的操作，不是标准库函数
 let lock = acquire_lock();
 // ... 临界区 ...
 std::mem::drop(lock);      // 立刻释放，不必等花括号
@@ -157,7 +160,7 @@ std::mem::drop(lock);      // 立刻释放，不必等花括号
 
 <Quiz no="17-5" q="`std::mem::drop(x)` 为什么能提前释放？" :options='["它调用了 Drop::drop 方法", "它把 x 移动进一个空函数，函数返回时 x 立即离开作用域", "它把内存清零", "它通知 GC 回收"]' answer="1" explain="Rust 不允许直接调用 Drop::drop；mem::drop 借移动语义让值在函数结束时被销毁。" />
 
-<Exercise title="给类型加上 Copy" task="定义 `struct Point { x: i32, y: i32 }`，先让它只能 clone，再加上 Copy 并验证「赋值后 p 仍可用」；然后给结构体加一个 String 字段，观察编译器给出什么错误，并说明原因。" hints='["derive(Copy, Clone) 两个都要写", "加 String 字段后 Copy 会失效，报错 E0204", "含堆资源的类型必须走移动或 clone"]' solution="#[derive(Copy, Clone, Debug)]\nstruct Point { x: i32, y: i32 }\n\nfn main() {\n    let p = Point { x: 1, y: 2 };\n    let q = p;\n    println!(&quot;{:?} {:?}&quot;, p, q);  // p 仍可用\n}\n\n// 加 label: String 后：\n// error[E0204]: the trait `Copy` may not be implemented for this type\n// 因为 String 不是 Copy（它需要释放堆内存）" explain="Copy 是「按位复制就安全」的承诺，只要有一个字段需要析构，这个承诺就不成立。" />
+<Exercise title="给类型加上 Copy" task="定义 `struct Point { x: i32, y: i32 }`，先让它只能 clone，再加上 Copy 并验证「赋值后 p 仍可用」；然后给结构体加一个 String 字段，观察编译器给出什么错误，并说明原因。" hints='["derive(Copy, Clone) 两个都要写", "加 String 字段后 Copy 会失效，报错 E0204", "含堆资源的类型必须走移动或 clone", "参考解法给的是最终 Copy 版；中间两步可先只派生 Clone 观察 p 失效，再加 String 字段看 E0204"]' solution="#[derive(Copy, Clone, Debug)]\nstruct Point { x: i32, y: i32 }\n\nfn main() {\n    let p = Point { x: 1, y: 2 };\n    let q = p;\n    println!(&quot;{:?} {:?}&quot;, p, q);  // p 仍可用\n}\n\n// 加 label: String 后：\n// error[E0204]: the trait `Copy` may not be implemented for this type\n// 因为 String 不是 Copy（它需要释放堆内存）" explain="Copy 是「按位复制就安全」的承诺，只要有一个字段需要析构，这个承诺就不成立。" />
 
 ## 常见坑
 

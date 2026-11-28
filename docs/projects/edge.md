@@ -3,7 +3,7 @@ title: 第 65 讲 · 边缘与 Serverless
 description: 把 Rust 编译到 WASI / 边缘运行时，理解冷启动、能力限制与和容器 Serverless 的取舍。
 ---
 
-<StageHeader stage="L5 · 第 65 讲" level="★★★★☆" time="65 分钟" goal="部署一个跑在边缘节点的 Rust WASM 函数" prereq="L4 异步 + 第 58 讲 WASM 基础" />
+<StageHeader stage="L5 · 第 65 讲" level="★★★★☆" time="约 65 分钟" goal="部署一个跑在边缘节点的 Rust WASM 函数" prereq="L4 异步 + 第 58 讲 WASM 基础" />
 
 # 第 65 讲 · 边缘与 Serverless
 
@@ -118,6 +118,9 @@ id = "<在控制台创建的 KV namespace id>"
 ```
 
 ```bash
+worker-build --release                    # 生成 wrangler.toml 里引用的 build/worker/shim.mjs
+npx wrangler kv namespace create LINKS     # 把返回的 id 填回上面的 wrangler.toml
+
 npx wrangler dev                 # 本地：http://127.0.0.1:8787
 npx wrangler deploy              # 发布到边缘网络
 curl -i https://edge-guard.<你的子域>.workers.dev/hello
@@ -164,7 +167,9 @@ echo -e "rust\nrust\ngo" | wasmtime target/wasm32-wasip1/release/edge-guard.wasm
 
 <Quiz no="65-2" q="边缘函数为什么不应该用全局可变静态变量缓存数据？" :options='["Rust 不允许 static", "实例随时创建销毁、请求可能落在不同节点，状态不可靠", "会让产物变大", "编译器会报错"]' answer="1" explain="边缘是无状态、多实例模型，持久化状态必须交给平台 KV / 缓存 / Durable Object。" />
 
-<Exercise title="加一个限流" task="用平台 KV 记录每个国家（CF-IPCountry）在 60 秒窗口内的请求数，超过 10 次返回 429；注意 KV 是最终一致的，说明这个方案的局限与更合适的替代。" hints='["key 可以用 country:window 组合，value 存计数字符串", "读 → 加一 → 写回三步不是原子的", "Durable Object 或平台原生 Rate Limiting API 才能保证强一致"]' solution="let key = format!(&quot;{}:{}&quot;, country, now / 60);\nlet kv = env.kv(&quot;RATE&quot;)?;\nlet count: u32 = kv.get(&amp;key).text().await?.and_then(|s| s.parse().ok()).unwrap_or(0);\nif count &gt;= 10 { return Response::error(&quot;Too Many Requests&quot;, 429); }\nkv.put(&amp;key, (count + 1).to_string())?.execute().await?;" explain="读改写非原子 + KV 最终一致 → 高并发下会超发；生产应换成平台限流 API 或单实例 Durable Object。" />
+<Callout type="tip" title="边缘环境里怎么取时间" text="不能用 `SystemTime::now()`；用平台注入的 `worker::Date::now().as_millis() / 1000` 得到秒级窗口。若用 `env.kv(RATE)`，记得在 `wrangler.toml` 里加 `[[kv_namespaces]]` 并把 binding 设为 RATE 并用 `npx wrangler kv namespace create RATE` 拿到 id。" />
+
+<Exercise title="加一个限流" task="用平台 KV 记录每个国家（CF-IPCountry）在 60 秒窗口内的请求数，超过 10 次返回 429；注意 KV 是最终一致的，说明这个方案的局限与更合适的替代。" hints='["key 可以用 country:window 组合，value 存计数字符串", "读 → 加一 → 写回三步不是原子的", "Durable Object 或平台原生 Rate Limiting API 才能保证强一致"]' solution="let now = worker::Date::now().as_millis() / 1000;   // 边缘沙箱里不能用 SystemTime::now()\nlet key = format!(&quot;{}:{}&quot;, country, now / 60);\nlet kv = env.kv(&quot;RATE&quot;)?;\nlet count: u32 = kv.get(&amp;key).text().await?.and_then(|s| s.parse().ok()).unwrap_or(0);\nif count &gt;= 10 { return Response::error(&quot;Too Many Requests&quot;, 429); }\nkv.put(&amp;key, (count + 1).to_string())?.execute().await?;" explain="读改写非原子 + KV 最终一致 → 高并发下会超发；生产应换成平台限流 API 或单实例 Durable Object。" />
 
 ## 常见坑
 
@@ -184,6 +189,6 @@ echo -e "rust\nrust\ngo" | wasmtime target/wasm32-wasip1/release/edge-guard.wasm
 - 加定时触发器（cron）与队列消费者，做完整的边缘数据管道。
 - 在 CI 里检查 `.wasm` 体积，超过阈值就失败。
 
-<CheckList id="edge-check" title="验收清单" :items='["npx wrangler dev 能本地响应请求", "短链跳转读到了平台 KV", "能说清 WASI 与浏览器 WASM 的能力差异", "知道边缘函数为什么必须无状态", "记录了冷启动 / 产物体积数据"]' />
+<CheckList id="edge-check" title="验收清单" :items='["npx wrangler dev 能本地响应请求", "短链跳转读到了平台 KV", "能说清 WASI 与浏览器 WASM 的能力差异", "知道边缘函数为什么必须无状态", "记录了冷启动 / 产物体积数据", "跑通信号：wrangler dev 本地调用返回预期结果，且限流规则生效"]' />
 
-[下一个场景：第 66 讲 嵌入式与图形 →](/projects/embedded.md) · [回到场景地图 →](/projects/)
+[上一讲：第 64 讲 →](/projects/grpc.md) · [下一个场景：第 66 讲 嵌入式与图形 →](/projects/embedded.md) · [回到场景地图 →](/projects/)

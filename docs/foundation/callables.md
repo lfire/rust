@@ -3,7 +3,7 @@ title: 第 07 讲 · 函数、方法、闭包与表达式
 description: 把「一段逻辑」打包成可复用单元的三种形态，以及 Rust 里「几乎一切都是表达式」这个关键观念。
 ---
 
-<StageHeader stage="L1 · 第 07 讲" level="★★☆☆☆" time="22 分钟" goal="能说清函数 / 方法 / 闭包的区别与表达式的含义" prereq="第 06 讲 指针、引用与地址" />
+<StageHeader stage="L1 · 第 07 讲" level="★★☆☆☆" time="约 65 分钟" goal="能说清函数 / 方法 / 闭包的区别与表达式的含义" prereq="第 06 讲 指针、引用与地址" />
 
 # 第 07 讲 · 函数、方法、闭包与表达式
 
@@ -73,7 +73,7 @@ fn main() {
 | 隐含的 self | 无 | 有（`&self` / `&mut self` / `self`） |
 | 适合 | 通用计算、工具逻辑 | 操作该类型自身的数据 |
 
-<Compare title="同一个「面积」的三种写法" :panels='[{"label":"独立函数","code":"fn area(r: &Rect) -&gt; u32 { r.w * r.h }","note":"数据和逻辑分离，显式传参"},{"label":"方法","code":"impl Rect {\n    fn area(&amp;self) -&gt; u32 { self.w * self.h }","note":"逻辑贴在类型上，可读性更好"},{"label":"闭包","code":"let f = |r: &amp;Rect| r.w * r.h;","note":"匿名、可就地定义、能捕获环境"}]' note="三者本质都是「一段逻辑」，区别只在归属、名字与能否捕获环境。" />
+<Compare title="同一个「面积」的三种写法" :panels='[{"label":"独立函数","code":"fn area(r: &Rect) -&gt; u32 { r.w * r.h }","note":"数据和逻辑分离，显式传参"},{"label":"方法","code":"impl Rect {\n    fn area(&amp;self) -&gt; u32 { self.w * self.h }\n}","note":"逻辑贴在类型上，可读性更好"},{"label":"闭包","code":"let f = |r: &amp;Rect| r.w * r.h;","note":"匿名、可就地定义、能捕获环境"}]' note="三者本质都是「一段逻辑」，区别只在归属、名字与能否捕获环境。" />
 
 ## 四、闭包：能记住周围环境的匿名函数
 
@@ -119,16 +119,7 @@ fn main() {
 - **表达式**：计算出一个值（`5 + 3`、`if ... {}`、函数调用、代码块 `{}`）。
 - **语句**：做一件事，不产生值（以 `;` 结尾，如 `let x = 5;`）。
 
-<Predict no="07-1" q="下面三种写法，哪个是闭包？" :options='["fn add(a: i32) -> i32 { a + 1 }", "impl Point { fn x(&self) -> i32 { self.x } }", "let f = |a: i32| a + 1;", "mod math { }"]' answer="2" output="let f = |a: i32| a + 1;" explain="fn 是函数，impl 里带 self 的是方法，竖线包住参数的才是闭包；mod 是模块。表达式的返回值规则已在第 04 讲讲过。" />
-
-```rust
-fn main() {
-    let a = 5;
-    let label = if a > 3 { "大" } else { "小" };
-    let b = { let t = 2; t * 3 };
-    println!("{} {}", label, b);
-}
-```
+<Predict no="07-1" q="下面四种写法，哪个是闭包？" :options='["fn add(a: i32) -> i32 { a + 1 }", "impl Point { fn x(&self) -> i32 { self.x } }", "let f = |a: i32| a + 1;", "mod math { }"]' answer="2" output="let f = |a: i32| a + 1;" explain="fn 是函数，impl 里带 self 的是方法，竖线包住参数的才是闭包；mod 是模块。闭包可以捕获所在作用域的变量，这是它和函数最大的区别。" />
 
 <Callout type="tip" title="为什么这件事值得单开一节" text="因为「一切都有值」让 Rust 代码可以写成一连串值的流动，而不是一堆先声明、再赋值的语句。理解它之后，[第 11 讲](/basics/functions.md) 里「函数最后一行不加分号就是返回值」和「加了分号就返回单元类型」就都是顺理成章的结论，不用死记。" />
 
@@ -166,7 +157,22 @@ fn main() {
 
 <Quiz no="07-4" q="关于表达式，哪些说法正确？" :options='["if 在 Rust 里可以作为表达式产生值", "代码块 {} 可以有值", "函数调用是表达式", "所有语句以分号结尾后仍然产生原值"]' answer="0,1,2" multi="true" explain="加分号会把表达式降级为语句，返回单元类型 ()；这是第 11 讲的重点。" />
 
-<Exercise title="把语句改写成表达式" task="下面函数用了一堆可变变量和赋值语句，请改写成「表达式风格」：用 `if` 表达式直接算 level，用代码块算 bonus，最后用表达式返回结果（不写 return、不在最后一行加分号）。" hints='["level 用 let level = if ... { ... } else { ... };", "bonus 可以用一个代码块，最后一行不加分号", "函数最后一行写 total + bonus，不加分号"]' solution="fn price(count: u32, vip: bool) -&gt; u32 {\n    let level = if count &gt; 100 { 2 } else { 1 };\n    let bonus = {\n        let base = count * level;\n        if vip { base / 10 } else { 0 }\n    };\n    count * 10 + bonus\n}\n\nfn main() { println!(&quot;{}&quot;, price(120, true)); }" explain="表达式风格让「值从哪里来」一目了然，也减少了一部分可变状态。" />
+下面这个函数用的是「先声明再赋值」的写法，先读一遍，再动手改：
+
+```rust
+fn price(count: u32, vip: bool) -> u32 {
+    let mut level = 1;
+    if count > 100 { level = 2; }
+    let mut bonus = 0;
+    if vip { bonus = count * level / 10; }
+    let total = count * 10 + bonus;
+    return total;
+}
+
+fn main() { println!("{}", price(120, true)); }
+```
+
+<Exercise title="把语句改写成表达式" task="上面这个函数用了一堆可变变量和赋值语句，请改写成「表达式风格」：用 `if` 表达式直接算 level，用代码块算 bonus，最后用表达式返回结果（不写 return、不在最后一行加分号）。" hints='["level 用 let level = if ... { ... } else { ... };", "bonus 可以用一个代码块，最后一行不加分号", "函数最后一行写 count * 10 + bonus，不加分号"]' solution="fn price(count: u32, vip: bool) -&gt; u32 {\n    let level = if count &gt; 100 { 2 } else { 1 };\n    let bonus = {\n        let base = count * level;\n        if vip { base / 10 } else { 0 }\n    };\n    count * 10 + bonus\n}\n\nfn main() { println!(&quot;{}&quot;, price(120, true)); }" explain="表达式风格让「值从哪里来」一目了然，也减少了一部分可变状态。" />
 
 ## 常见坑
 

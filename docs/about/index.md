@@ -33,7 +33,7 @@ description: 这套教程与 rust-coding 原始教材的关系、内容映射、
 | 03 基础篇 04/05/06（CLI、图片服务器、SQL 工具） | [第 41 讲 网页抓取](/projects/scrape-url.md)、[第 44 讲 图片服务器](/projects/image-server.md)、[第 49 讲 数据工具](/projects/sql-data-tool.md) |
 | 05 进阶篇 27～29（生态、网络开发） | [Cargo 与项目结构](/basics/cargo.md)、[KV 第 2 步 网络](/projects/kv/2-network.md) |
 | 05 进阶篇 30～32（Unsafe、FFI、PyO3） | [第 54 讲 PyO3 扩展](/projects/pyo3.md) |
-| 06 并发篇 33～42（atomic、Mutex、MPSC、Future、KV 网络/TLS/异步/重构） | [L4 并发与异步](/concurrency/)、[第 51 讲 手写 MPSC](/projects/mpsc-channel.md)、[KV 第 3 / 4 步](/projects/kv/3-async.md) |
+| 06 并发篇 33～42（atomic、Mutex、MPSC、Future、KV 网络/TLS/异步/重构） | [L4 并发与异步](/concurrency/)、[第 51 讲 手写 MPSC](/projects/mpsc-channel.md)、[KV 第 3 步](/projects/kv/3-async.md) 与 [第 4 步](/projects/kv/4-refactor.md) |
 | 07 实战篇 43～46（生产环境、数据处理、配置测试监控 CI/CD、架构） | [KV 第 5 步 生产化](/projects/kv/5-production.md)、[第 57 讲 软件架构、生态与持续精进](/projects/production.md) |
 | 08 结束语（如何持续精进） | [第 57 讲 持续精进路线](/projects/production.md) 与 [第 66 讲 结课与进阶建议](/projects/embedded.md) |
 | 03 基础篇 20 讲（如何读源码）/ 加餐·期中参考实现 / 加餐·愚昧之巅 | [阶段综合](/basics/capstone.md)、[模式匹配进阶](/core/patterns.md)、[CLI 工程化](/projects/cli-engineering.md)、[网络编程进阶](/projects/network-advanced.md)、[数据工程](/projects/data-engineering.md)、[Actor 模型](/projects/actor.md)、[unsafe 与 FFI](/projects/ffi.md) |
@@ -66,7 +66,7 @@ description: 这套教程与 rust-coding 原始教材的关系、内容映射、
 | 项 | 选择 | 原因 |
 | --- | --- | --- |
 | 站点框架 | VitePress 1.x | Markdown 写作、内置搜索/侧栏/深色模式、可嵌入 Vue 组件 |
-| 交互 | Vue 3 SFC（17 个自定义组件） | 题库、实验台、进度等都运行在浏览器端，静态站即可 |
+| 交互 | Vue 3 SFC（27 个自定义组件） | 题库、实验台、进度等都运行在浏览器端，静态站即可 |
 | 样式 | 自定义 CSS 设计系统 | 暖白纸张底色 + Rust 橙，浅色/深色双主题 |
 | 代码运行 | 官方 Rust Playground | 每个 Rust 代码块自动生成「在线运行」链接 |
 | 进度 | localStorage | 不登录、不上传，只保存在学习者自己的浏览器 |
@@ -80,7 +80,7 @@ description: 这套教程与 rust-coding 原始教材的关系、内容映射、
 | `FillBlank` | 代码填空，支持多空与多种可接受的写法 |
 | `StepBox` | 分步揭示实现过程，适合跟着做项目 |
 | `OwnershipLab` | 逐语句演示栈、堆、Move、借用冲突、作用域释放 |
-| `ConceptDiagram` | 十种内联 SVG 概念图（栈堆、所有权、trait、异步…） |
+| `ConceptDiagram` | 27 种内联 SVG 概念图（栈堆、所有权、trait、异步、内存布局…） |
 | `Compare` / `CodeTabs` | 与其他语言对照、错误/正确写法切换 |
 | `Callout` / `Term` | 提示卡片与术语悬浮解释 |
 | `Exercise` | 折叠式练习，逐级给提示与参考实现 |

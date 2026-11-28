@@ -3,7 +3,7 @@ title: 第 34 讲 · Atomic、Condvar 与 RwLock
 description: 原子类型与内存序、CAS 循环、Condvar 等待唤醒、RwLock 读写锁与锁选型。
 ---
 
-<StageHeader stage="L4 · 第 34 讲" level="★★★★☆" time="30 分钟" goal="能在 Mutex 之外按场景选对底层同步原语" prereq="第 33 讲 Arc + Mutex" />
+<StageHeader stage="L4 · 第 34 讲" level="★★★★☆" time="约 70 分钟" goal="能在 Mutex 之外按场景选对底层同步原语" prereq="第 33 讲 Arc + Mutex" />
 
 # 第 34 讲 · Atomic、Condvar 与 RwLock
 
@@ -67,7 +67,7 @@ fn capped_increment(n: &AtomicU32, cap: u32) -> u32 {
 | `AcqRel` | 读改写同时具备两者 | 引用计数、队列 |
 | `SeqCst` | 全局单一顺序，最强最慢一点 | 拿不准时的安全默认 |
 
-```rust
+```text
 // 典型「发布」模式：先写数据，再用 Release 打标记
 data.store(42, Ordering::Relaxed);
 ready.store(true, Ordering::Release);
@@ -165,7 +165,7 @@ fn main() {
 
 <Predict no="34-4" q="两个线程分别以相反顺序锁同一对 Mutex，Rust 会？" :options='["编译期拒绝", "运行期可能死锁", "自动调整加锁顺序", "panic 并给出提示"]' answer="1" output="（可能永久阻塞）" explain="死锁是逻辑错误，类型系统管不了；靠固定加锁顺序等设计约束避免。" />
 
-<Exercise title="用 Atomic 实现限流器" task="用 `AtomicU32` 实现 `struct Limiter { count, cap }`：`fn try_acquire(&self) -&gt; bool`，用 CAS 循环在 count 小于 cap 时加一并返回 true，否则 false；再用 `Condvar + Mutex` 写一个「等待直到有空位」的阻塞版本，说明两者取舍。" hints='["compare_exchange_weak 循环里用 Err(actual) 更新当前值", "注意 cap 边界：cur &gt;= cap 直接返回 false", "阻塞版要在 while 里 wait，改动 count 后 notify_one"]' solution="use std::sync::atomic::{AtomicU32, Ordering};\n\nstruct Limiter { count: AtomicU32, cap: u32 }\n\nimpl Limiter {\n    fn try_acquire(&amp;self) -&gt; bool {\n        let mut cur = self.count.load(Ordering::Relaxed);\n        loop {\n            if cur &gt;= self.cap { return false; }\n            match self.count.compare_exchange_weak(cur, cur + 1, Ordering::AcqRel, Ordering::Relaxed) {\n                Ok(_) =&gt; return true,\n                Err(actual) =&gt; cur = actual,\n            }\n        }\n    }\n}" explain="非阻塞版适合快速失败；阻塞版适合任务队列，但引入锁与唤醒开销。" />
+<Exercise title="用 Atomic 实现限流器" task="用 `AtomicU32` 实现 `struct Limiter { count, cap }`：`fn try_acquire(&self) -&gt; bool`，用 CAS 循环在 count 小于 cap 时加一并返回 true，否则 false；再说说这种「立刻失败」的写法适合什么场景。" hints='["compare_exchange_weak 循环里用 Err(actual) 更新当前值", "注意 cap 边界：cur &gt;= cap 直接返回 false", "想想队列满了以后，是立刻失败还是排队等待"]' solution="use std::sync::atomic::{AtomicU32, Ordering};\n\nstruct Limiter { count: AtomicU32, cap: u32 }\n\nimpl Limiter {\n    fn try_acquire(&amp;self) -&gt; bool {\n        let mut cur = self.count.load(Ordering::Relaxed);\n        loop {\n            if cur &gt;= self.cap { return false; }\n            match self.count.compare_exchange_weak(cur, cur + 1, Ordering::AcqRel, Ordering::Relaxed) {\n                Ok(_) =&gt; return true,\n                Err(actual) =&gt; cur = actual,\n            }\n        }\n    }\n}" explain="非阻塞版适合快速失败（限流、抢名额）；若要「等到有空位」，可以用 Mutex + Condvar 在 while 里 wait，代价是引入锁与线程唤醒开销。" />
 
 ## 常见坑
 

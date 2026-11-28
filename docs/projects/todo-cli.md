@@ -3,7 +3,7 @@ title: 第 42 讲 · 待办清单（serde 持久化）
 description: 用 struct + enum + serde + JSON 文件，做出一个数据能存下来的完整小工具。
 ---
 
-<StageHeader stage="L5 · 第 42 讲" level="★★★☆☆" time="70 分钟" goal="掌握「建模 → 序列化 → 持久化 → 子命令」的完整链路" prereq="L3 struct / enum / Result" />
+<StageHeader stage="L5 · 第 42 讲" level="★★★☆☆" time="约 70 分钟" goal="掌握「建模 → 序列化 → 持久化 → 子命令」的完整链路" prereq="L3 struct / enum / Result" />
 
 # 第 42 讲 · 待办清单
 
@@ -35,7 +35,7 @@ chrono = { version = "0.4", features = ["serde"] }
 ```rust
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+#[derive(Debug, clap::ValueEnum, Serialize, Deserialize, Clone, PartialEq)]
 pub enum Priority { Low, Normal, High }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -163,9 +163,9 @@ cat todos.json
 
 <Quiz no="42-2" q="`load()` 遇到文件不存在时应该怎么处理？" :options='["直接 panic", "返回空的 Store::default()，属于正常初始状态", "返回 Err 让程序退出", "创建一个损坏的空 JSON"]' answer="1" explain="首次运行没有文件是预期情况，不该当成错误；而 JSON 解析失败才应该报错。" />
 
-<Predict no="42-3" q="执行 `cargo run -- done 999` 且不存在该 id 时，程序会？" :options='["静默成功", "打印友好错误并返回非 0 退出码", "panic", "自动创建该任务"]' answer="1" output="错误：找不到 id 为 999 的任务" explain="anyhow::bail! 提前返回 Err，main 返回 Result 时 Rust 会打印错误并设置失败退出码。" />
+<Predict no="42-3" q="执行 `cargo run -- done 999` 且不存在该 id 时，程序会？" :options='["静默成功", "打印友好错误并返回非 0 退出码", "panic", "自动创建该任务"]' answer="1" output="Error: 找不到 id 为 999 的任务" explain="anyhow::bail! 提前返回 Err，main 返回 Result 时 Rust 会用 `Error: ` 前缀打印错误并设置失败退出码；若想显示中文前缀，就不要让 main 直接返回 Result，改成自己捕获 Err 再用 eprintln! 打印。" />
 
-<Exercise title="加一个 edit 子命令" task="增加 `edit &lt;id&gt; &lt;new_title&gt;`，能修改已有任务标题；找不到 id 时同样给出友好错误。" hints='["给 Cmd 加一个变体，字段是 id 和 title", "用 iter_mut().find() 拿到可变引用", "标题是 String，赋值时注意所有权：可以用 clone 或直接移动参数"]' solution="Cmd::Edit { id, title } => {\n    match store.items.iter_mut().find(|t| t.id == id) {\n        Some(t) => { t.title = title.clone(); println!(&quot;已更新 {}&quot;, title); }\n        None => anyhow::bail!(&quot;找不到 id 为 {} 的任务&quot;, id),\n    }\n}" explain="注意 store.save() 在 match 之后统一调用，所以新命令不用管持久化。" />
+<Exercise title="加一个 edit 子命令" task="增加 `edit &lt;id&gt; &lt;new_title&gt;`，能修改已有任务标题；找不到 id 时同样给出友好错误。" hints='["给 Cmd 加一个变体，字段是 id 和 title", "用 iter_mut().find() 拿到可变引用", "标题是 String，赋值时注意所有权：可以用 clone 或直接移动参数"]' solution="Cmd::Edit { id, title } =&gt; {\n    match store.items.iter_mut().find(|t| t.id == id) {\n        Some(t) =&gt; { t.title = title.clone(); println!(&quot;已更新 {}&quot;, title); }\n        None =&gt; anyhow::bail!(&quot;找不到 id 为 {} 的任务&quot;, id),\n    }\n}" explain="注意 store.save() 在 match 之后统一调用，所以新命令不用管持久化。" />
 
 ## 扩展挑战
 
@@ -174,6 +174,6 @@ cat todos.json
 - 把 `Store` 抽成 trait，做「JSON 存储」和「内存存储（测试用）」两种实现 —— 这正是 KV Server 第 1 步要做的事。
 - 为 `load/save` 写集成测试，用临时目录隔离文件。
 
-<CheckList id="todo-check" title="验收清单" :items='["四个子命令都能工作", "数据确实写入了 todos.json 且重启后还在", "文件损坏时给出可读错误", "写了临时文件再 rename"]' />
+<CheckList id="todo-check" title="验收清单" :items='["四个子命令都能工作", "数据确实写入了 todos.json 且重启后还在", "文件损坏时给出可读错误", "写了临时文件再 rename", "跑通信号：add 之后重新运行 list 仍能看到任务，说明 serde 持久化真的生效"]' />
 
-[下一个项目：第 43 讲 CLI 工程化 →](/projects/cli-engineering.md)
+[上一讲：第 41 讲 →](/projects/scrape-url.md) · [下一个项目：第 43 讲 CLI 工程化 →](/projects/cli-engineering.md)

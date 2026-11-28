@@ -3,7 +3,7 @@ title: 第 43 讲 · CLI 工程化
 description: 给命令行工具补上子命令、退出码、配置分层、集成测试与发布流程，从能跑变成能交付。
 ---
 
-<StageHeader stage="L5 · 第 43 讲" level="★★★☆☆" time="65 分钟" goal="写出符合命令行惯例、可测试可发布的 CLI" prereq="第 40 讲 mini-grep + L3 错误处理" />
+<StageHeader stage="L5 · 第 43 讲" level="★★★☆☆" time="约 65 分钟" goal="写出符合命令行惯例、可测试可发布的 CLI" prereq="第 40 讲 mini-grep + L3 错误处理" />
 
 # 第 43 讲 · CLI 工程化
 
@@ -21,6 +21,8 @@ description: 给命令行工具补上子命令、退出码、配置分层、集�
 | 错误带上下文 | `anyhow::Context` | 用户能自己定位 |
 
 <Callout type="idea" title="把 main 变薄" text="`fn main()` 只做三件事：解析参数、调用 `run()`、把错误打印到 stderr 并设置退出码。所有逻辑放在返回 `Result` 的函数里 —— 这样既能单测，也保证错误只有一条出口。" />
+
+先 `cargo new cli-tool && cd cli-tool`，下面的 `assert_cmd::cargo_bin("cli-tool")` 才能找到二进制；结构图里的 `src/cli.rs` 与 `tests/cli.rs` 需要自己新建，内容见下方完整代码。
 
 ## 依赖与结构
 
@@ -41,8 +43,7 @@ cli-tool/
 ├── Cargo.toml
 ├── src/
 │   ├── main.rs       # 薄入口
-│   ├── cli.rs        # 参数定义
-│   └── lib.rs        # 业务逻辑
+│   └── cli.rs        # 参数定义（逻辑留在 main.rs 的 run() 里）
 └── tests/cli.rs      # 端到端测试
 ```
 
@@ -155,7 +156,7 @@ fn help_works() {
         .arg("--help")
         .assert()
         .success()
-        .stdout(predicate::str::contains("Search"));
+        .stdout(predicate::str::contains("search"));
 }
 
 #[test]
@@ -230,6 +231,6 @@ panic = "abort"     # CLI 不需要展开，体积更小
 - 加 `tracing` 结构化日志到 stderr，用 `RUST_LOG` 控制级别。
 - 对照 [第 57 讲 软件架构、生态与持续精进](/projects/production.md)，补 CHANGELOG 与 ADR。
 
-<CheckList id="cli-eng-check" title="验收清单" :items='["--help 与 --version 正常", "子命令与参数校验可用", "stdout / stderr 分离且退出码有区分", "cargo test 覆盖成功与失败路径", "release 体积与启动时间有实测数据"]' />
+<CheckList id="cli-eng-check" title="验收清单" :items='["--help 与 --version 正常", "子命令与参数校验可用", "stdout / stderr 分离且退出码有区分", "cargo test 覆盖成功与失败路径", "release 体积与启动时间有实测数据", "跑通信号：集成测试全绿，且错误路径返回非 0 退出码"]' />
 
 [上一个项目：第 42 讲 待办清单 →](/projects/todo-cli.md) · [下一个项目：第 44 讲 图片服务器 →](/projects/image-server.md)

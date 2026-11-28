@@ -3,7 +3,7 @@ title: 第 45 讲 · KV 第 1 步：内存版与 trait 抽象
 description: 定义命令模型、Storage 与 CommandService 两个 trait，先把核心逻辑做对。
 ---
 
-<StageHeader stage="L5 · 第 45 讲 · KV 第 1 步" level="★★★☆☆" time="70 分钟" goal="写出可测试、可替换存储的核心逻辑" prereq="L3 trait / enum / Result" />
+<StageHeader stage="L5 · 第 45 讲 · KV 第 1 步" level="★★★☆☆" time="约 70 分钟" goal="写出可测试、可替换存储的核心逻辑" prereq="L3 trait / enum / Result" />
 
 # 第 45 讲 · KV 第 1 步：内存版与 trait 抽象
 
@@ -80,6 +80,8 @@ impl Storage for MemTable {
 
 ## `CommandService` trait：把「怎么处理」也隔离出去
 
+下面这段展示的是原教材的接口形状（只读 `&amp;impl Storage`，因此写命令只能先返回 Ok）。**本教程后面的真正入口是下一节的 `Service`**，它持有 `&amp;mut` 存储、能实际写入；这里列出来是为了对照两种设计，不需要照抄调用。
+
 ```rust
 pub trait CommandService {
     fn execute(self, store: &impl Storage) -> Response;
@@ -89,7 +91,7 @@ impl CommandService for Command {
     fn execute(self, store: &impl Storage) -> Response {
         match self {
             Command::Get { table, key } => Response::Value(store.get(&table, &key)),
-            Command::Set { .. } | Command::Del { .. } => {
+            Command::Set { .. } | Command::Del { .. } => {  // 简化示意：真正写入在下面的 Service 里
                 // 下面 Service 里会用可变存储处理
                 Response::Ok
             }
@@ -172,8 +174,8 @@ mod tests {
 
 ## 本步验收
 
-<CheckList id="kv1-check" title="第 1 步验收" :items='["Command / Response 用 enum 表达且穷举完整", "Storage trait 与 MemTable 实现分离", "Service 只依赖 trait", "cargo test 全部通过"]' />
+<CheckList id="kv1-check" title="第 1 步验收" :items='["Command / Response 用 enum 表达且穷举完整", "Storage trait 与 MemTable 实现分离", "Service 只依赖 trait", "cargo test 全部通过", "跑通信号：cargo test 全绿，内存版 get / set / del 用例都通过（此时还没有网络）"]' />
 
 核心逻辑已经稳固。下一步让它「能被别人调用」：加网络层和协议帧。
 
-[下一讲：第 46 讲 KV 第 2 步 网络与协议帧 →](/projects/kv/2-network.md)
+[上一讲：第 44 讲 →](/projects/image-server.md) · [下一讲：第 46 讲 KV 第 2 步 网络与协议帧 →](/projects/kv/2-network.md)

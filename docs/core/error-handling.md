@@ -3,11 +3,13 @@ title: 第 27 讲 · 错误处理
 description: panic、Option、Result、? 运算符、错误类型设计，以及 thiserror / anyhow 的分工。
 ---
 
-<StageHeader stage="L3 · 第 27 讲" level="★★★☆☆" time="18 分钟" goal="能用 Result 和 ? 写出不崩溃的错误处理" prereq="enum / match / 所有权" />
+<StageHeader stage="L3 · 第 27 讲" level="★★★☆☆" time="约 80 分钟" goal="能用 Result 和 ? 写出不崩溃的错误处理" prereq="enum / match / 所有权" />
 
 # 第 27 讲 · 错误处理
 
 程序不可能永远顺利：文件可能不存在、网络会超时、用户会输入非法内容。Rust 的态度是：**把「可能失败」写进返回类型，让调用方无法假装没看见。**
+
+<Callout type="tip" title="80 分钟里哪些是必学" text="**必学主线**：两种失败、Result、?、Option 的 ?、自定义错误类型，约 50 分钟 —— 能写出不 unwrap 的错误处理就达标。**工程选型 / 查阅线**：「两个常用 crate 怎么选」和文末「错误系统的两块底座」，第一次只要记住「应用用 anyhow、库用 thiserror」这一句结论，等 [第 56 讲](/projects/kv/5-production.md) 真给项目接错误链时再细读。" />
 
 <ConceptDiagram type="error" title="Result 把成功与失败变成两条必须被处理的类型分支" />
 
@@ -63,7 +65,9 @@ fn main() {
 
 对比一下没有 `?` 的写法，就能理解它省了多少样板代码：
 
-<CodeTabs title="同一段逻辑的两种写法" :tabs='[{"label":"层层 match（啰嗦）","code":"fn read() -> Result<String, io::Error> {\n    let r = fs::read_to_string(f);\n    match r {\n        Ok(t) => Ok(t.trim().to_string()),\n        Err(e) => Err(e),\n    }\n}","note":"每个可能失败的步骤都要嵌套一次"},{"label":"用 ?（推荐）","code":"fn read() -> Result<String, io::Error> {\n    let t = fs::read_to_string(f)?;\n    Ok(t.trim().to_string())\n}","note":"一行就够，错误自动向上传播"}]' />
+下面两段是片段，需在文件顶部写 `use std::{fs, io};`，并从一个 `fn main()` 里调用 `read("a.txt")`。
+
+<CodeTabs title="同一段逻辑的两种写法" :tabs='[{"label":"层层 match（啰嗦）","code":"fn read(f: &str) -> Result<String, io::Error> {\n    let r = fs::read_to_string(f);\n    match r {\n        Ok(t) => Ok(t.trim().to_string()),\n        Err(e) => Err(e),\n    }\n}","note":"每个可能失败的步骤都要嵌套一次"},{"label":"用 ?（推荐）","code":"fn read(f: &str) -> Result<String, io::Error> {\n    let t = fs::read_to_string(f)?;\n    Ok(t.trim().to_string())\n}","note":"一行就够，错误自动向上传播"}]' />
 
 <Term word="错误传播" text="用 ? 把当前函数处理不了的错误原样返回给调用方，由更上层决定是重试、降级还是报告用户。" />
 
@@ -77,6 +81,8 @@ fn first_line(text: &str) -> Option<&str> {
 ```
 
 ## 自定义错误类型
+
+下面给错误类型实现 `Display`，用的是 trait 写法，[第 28 讲](/core/traits.md) 才系统展开；先看它怎么把错误变成一句人话，照抄即可。
 
 当程序里可能出现多种失败（IO、解析、校验），用枚举统一它们：
 
@@ -113,6 +119,14 @@ enum AppError {
 }
 ```
 
+上面手写的 `impl fmt::Display` 只用标准库，可以直接在 Playground 跑；而 `#[derive(thiserror::Error)]` 与下面的 `anyhow` 示例需要外部 crate。先在本地项目的 `Cargo.toml` 里加好依赖（Rust Playground 装不了外部 crate）：
+
+```toml
+[dependencies]
+thiserror = "1"
+anyhow = "1"
+```
+
 ## 两个常用 crate 怎么选
 
 | crate | 用在 | 特点 |
@@ -145,9 +159,11 @@ println!("{}", text);
 
 <FillBlank tpl="fn read() -&gt; Result&lt;String, std::io::Error&gt; {\n    let text = std::fs::read_to_string(&quot;a.txt&quot;)___;\n    Ok(text)\n}" answers="?" hint="把错误直接上交给调用方的运算符，只有一个字符。" explain="? 会在 Ok 时取出 String，在 Err 时提前返回。" />
 
-<Exercise title="把 unwrap 换成 ?" task="写函数 fn add_from_file(path: &str) -&gt; Result&lt;i32, Box&lt;dyn std::error::Error&gt;&gt;：读文件、去掉首尾空白、解析成 i32、再加 1。全程用 ?，不要用 unwrap。" hints='["parse::&lt;i32&gt;() 返回 Result，也能用 ?", "Box&lt;dyn Error&gt; 能容纳多种错误类型", "最后写 Ok(n + 1)"]' solution="use std::error::Error;\n\nfn add_from_file(path: &str) -> Result<i32, Box<dyn Error>> {\n    let text = std::fs::read_to_string(path)?;\n    let n: i32 = text.trim().parse()?;\n    Ok(n + 1)\n}\n\nfn main() {\n    match add_from_file(&quot;num.txt&quot;) {\n        Ok(v) => println!(&quot;结果是 {}&quot;, v),\n        Err(e) => eprintln!(&quot;失败：{}&quot;, e),\n    }\n}" explain="Box&lt;dyn Error&gt; 是学习阶段很好用的「万能错误类型」，L5 的应用项目会改用 anyhow 聚合错误，只有写库时才用 thiserror。" />
+<Exercise title="把 unwrap 换成 ?" task="写函数 fn add_from_file(path: &str) -&gt; Result&lt;i32, Box&lt;dyn std::error::Error&gt;&gt;（`Box&lt;dyn Error&gt;` 先当成「能装各种错误」的盒子照抄，Box 是第 30 讲、dyn 是第 29 讲的内容）：读文件、去掉首尾空白、解析成 i32、再加 1。全程用 ?，不要用 unwrap。" hints='["parse::&lt;i32&gt;() 返回 Result，也能用 ?", "Box&lt;dyn Error&gt; 能容纳多种错误类型", "最后写 Ok(n + 1)"]' solution="use std::error::Error;\n\nfn add_from_file(path: &str) -&gt; Result&lt;i32, Box&lt;dyn Error&gt;&gt; {\n    let text = std::fs::read_to_string(path)?;\n    let n: i32 = text.trim().parse()?;\n    Ok(n + 1)\n}\n\nfn main() {\n    match add_from_file(&quot;num.txt&quot;) {\n        Ok(v) =&gt; println!(&quot;结果是 {}&quot;, v),\n        Err(e) =&gt; eprintln!(&quot;失败：{}&quot;, e),\n    }\n}" explain="Box&lt;dyn Error&gt; 是学习阶段很好用的「万能错误类型」，L5 的应用项目会改用 anyhow 聚合错误，只有写库时才用 thiserror。" />
 
-## 补充：错误系统的两块底座
+## 补充（可查阅）：错误系统的两块底座
+
+<Callout type="note" title="这一节是参考手册，第一次读可跳过" text="四种「不该发生」的写法、#[must_use] 与错误链属于写库时才需要的细节。本讲只要能用 Result 与 ? 写出不 unwrap 的代码、并知道 anyhow / thiserror 怎么选就达标；等 [第 56 讲](/projects/kv/5-production.md) 给项目接结构化错误时再回来细读。" />
 
 ### 「不该发生」也有四种写法
 
@@ -185,4 +201,4 @@ pub trait Error: Debug + Display {}   // 标准库定义（简化，示意用）
 
 <CheckList id="error-check" title="学完本节，你应该能…" :items='["说出 Result 的两个变体", "用 ? 改写嵌套 match", "解释 unwrap 的风险", "说出 thiserror 与 anyhow 的分工", "写出返回 Result 的函数"]' />
 
-[下一讲：Trait 定义与实现 →](/core/traits.md)
+[上一讲：第 26 讲 →](/core/collections.md) · [下一讲：Trait 定义与实现 →](/core/traits.md)

@@ -3,7 +3,7 @@ title: 第 19 讲 · 可变借用 &mut 与借用规则
 description: 独占写权限、E0502 冲突、NLL 与缩短借用范围，以及可变引用为什么不是 Copy。
 ---
 
-<StageHeader stage="L3 · 第 19 讲" level="★★★★☆" time="28 分钟" goal="能判断一处 &mut 是否合法并修好借用冲突" prereq="第 18 讲 借用与引用" />
+<StageHeader stage="L3 · 第 19 讲" level="★★★★☆" time="约 70 分钟" goal="能判断一处 &mut 是否合法并修好借用冲突" prereq="第 18 讲 借用与引用" />
 
 # 第 19 讲 · 可变借用 `&mut` 与借用规则
 
@@ -136,7 +136,24 @@ y.push('2');
 
 <FillBlank tpl="fn append(s: ___ String) {\n    s.push('!');\n}\nfn main() {\n    let mut text = String::from(&quot;hi&quot;);\n    append(&mut text);\n}" answers="&mut" hint="调用处是 &mut text，函数签名要写什么类型？" explain="可变引用类型写作 &mut String。" />
 
-<Exercise title="修好三处冲突" task="下面代码同时有三处借用问题：只读引用后面还用、直接把 &mut 传进函数导致移动、以及持有切片时 push。逐一指出并给出修好的完整代码。" hints='["第一处：把 println!(r1) 提前到 &mut 之前", "第二处：函数参数用重借用 &mut *r，或传完后重新借", "第三处：先打印切片，再 push"]' solution="fn main() {\n    let mut s = String::from(&quot;hello rust&quot;);\n    let r1 = &amp;s[0..5];\n    println!(&quot;{}&quot;, r1);          // 切片借用到此结束\n    s.push('!');                 // 现在可以改\n\n    let r = &amp;mut s;\n    append(&amp;mut *r);            // 重借用，r 之后仍可用\n    append(r);                  // 或最后一次直接移动进去\n}\n\nfn append(x: &amp;mut String) { x.push('?'); }" explain="核心思路都是让借用在被需要的地方结束，而不是靠 clone 绕开规则。" />
+下面这段同时有三处冲突，先看清楚再改：
+
+```rust
+fn append(s: &mut String) { s.push('!'); }
+
+fn main() {
+    let mut s = String::from("hello rust");
+    let r1 = &s[0..5];
+    let r = &mut s;
+    append(r);                       // 直接传 &mut，r 之后不能再用
+    println!("{}", r1);              // 只读引用还活着
+    let part = &s[0..5];
+    s.push('?');                     // 持有切片时又改 s
+    println!("{}", part);
+}
+```
+
+<Exercise title="修好三处冲突" task="上面这段代码同时有三处借用问题：只读引用后面还用、直接把 &mut 传进函数导致移动、以及持有切片时 push。逐一指出并给出修好的完整代码。" hints='["第一处：把 println!(r1) 提前到 &mut 之前", "第二处：函数参数用重借用 &mut *r，或传完后重新借", "第三处：先打印切片，再 push"]' solution="fn main() {\n    let mut s = String::from(&quot;hello rust&quot;);\n    let r1 = &amp;s[0..5];\n    println!(&quot;{}&quot;, r1);          // 切片借用到此结束\n    s.push('!');                 // 现在可以改\n\n    let r = &amp;mut s;\n    append(&amp;mut *r);            // 重借用，r 之后仍可用\n    append(r);                  // 或最后一次直接移动进去\n}\n\nfn append(x: &amp;mut String) { x.push('?'); }" explain="核心思路都是让借用在被需要的地方结束，而不是靠 clone 绕开规则。" />
 
 ## 常见坑
 

@@ -79,7 +79,7 @@ const stats = [
 
     <section class="hp-cta">
       <h2>准备好写第一行 Rust 了吗？</h2>
-      <p style="color:var(--rb-muted);font-size:14px;line-height:1.8;margin-bottom:1.3rem">先花 10 分钟装好环境，再跟着第 03 讲写下第一行 Rust 代码。</p>
+      <p style="color:var(--rb-muted);font-size:14px;line-height:1.8;margin-bottom:1.3rem">先读第 01 讲建立整张地图，按第 02 讲花约 15 分钟装好环境，再用第 03 讲写下第一行 Rust 代码。</p>
       <a class="hp-btn main" style="background:var(--rb-orange)" :href="withBase('/guide/setup')">从装环境开始 →</a>
     </section>
 

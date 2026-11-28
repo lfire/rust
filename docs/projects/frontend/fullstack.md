@@ -3,7 +3,7 @@ title: 第 63 讲 · 全栈类型共享
 description: 用 ts-rs 从 Rust 结构体自动生成 TypeScript 类型，让 axum 后端与前端 DTO 永远不漂移。
 ---
 
-<StageHeader stage="L5 · 第 63 讲" level="★★★★☆" time="60 分钟" goal="后端改字段后前端类型自动同步" prereq="L3 serde / Result + 基础 TS" />
+<StageHeader stage="L5 · 第 63 讲" level="★★★★☆" time="约 60 分钟" goal="后端改字段后前端类型自动同步" prereq="L3 serde / Result + 基础 TS" />
 
 # 第 63 讲 · 全栈类型共享
 
@@ -57,6 +57,7 @@ use ts_rs::TS;
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "bindings/")]
 #[ts(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]   // JSON 与 TS 两边都要改成驼峰
 pub struct Todo {
     pub id: u32,
     pub title: String,
@@ -91,10 +92,10 @@ pub struct CreateTodo {
 }
 ```
 
-生成的 `bindings/Todo.ts`：
+ts-rs 会为**每个类型各生成一个文件**：`bindings/Todo.ts`、`bindings/Priority.ts`、`bindings/CreateTodo.ts`、`bindings/ApiError.ts`。其中 `Todo.ts` 长这样（跨文件类型用 import 引入）：
 
 ```typescript
-export type Priority = "low" | "normal" | "high";
+import type { Priority } from "./Priority";
 
 export interface Todo {
   id: number;
@@ -106,7 +107,7 @@ export interface Todo {
 }
 ```
 
-<Callout type="warn" title="命名与 null 是两个高频坑" text="Rust 习惯 snake_case、前端习惯 camelCase，务必在 DTO 上同时加 `#[serde(rename_all = &quot;camelCase&quot;)]`（影响 JSON）和 `#[ts(rename_all = &quot;camelCase&quot;)]`（影响 TS），少写一个就会出现「TS 说有 isDone、接口返回 is_done」。另外 `Option<T>` 默认序列化成 `null` 而不是 `undefined`，两边要对齐。" />
+<Callout type="warn" title="命名与 null 是两个高频坑" text="Rust 习惯 snake_case、前端习惯 camelCase，务必在 DTO 上同时加 `#[serde(rename_all = &quot;camelCase&quot;)]`（影响 JSON）和 `#[ts(rename_all = &quot;camelCase&quot;)]`（影响 TS），少写一个就会出现「TS 说有 isDone、接口返回 is_done」。另外 `Option&lt;T&gt;` 默认序列化成 `null` 而不是 `undefined`，两边要对齐。" />
 
 ## 后端：`src/main.rs`
 
@@ -158,7 +159,9 @@ async fn main() {
 ## 前端：带类型的客户端
 
 ```typescript
-import type { Todo, CreateTodo, Priority } from '../../../bindings/Todo'
+import type { Todo } from '../../../bindings/Todo'
+import type { CreateTodo } from '../../../bindings/CreateTodo'
+import type { Priority } from '../../../bindings/Priority'
 
 export async function fetchTodos(): Promise<Todo[]> {
   const res = await fetch('/api/todos')
@@ -196,7 +199,7 @@ export async function addTodo(title: string, priority?: Priority): Promise<Todo>
 
 <Quiz no="63-2" q="`git diff --exit-code bindings/` 在 CI 里的作用是？" :options='["加快构建", "确保后端 DTO 改动后生成的 TS 类型已同步提交，防止类型漂移", "检查代码格式", "生成 OpenAPI 文档"]' answer="1" explain="生成文件提交进仓库 + CI 校验差异，是把「契约一致」变成自动化约束的常用做法。" />
 
-<Exercise title="给错误响应也生成类型" task="让所有接口失败时返回统一的 `ApiError` JSON（已在 dto.rs 定义），在前端写一个 `apiFetch<T>()` 包装：非 2xx 时解析成 `ApiError` 并抛出带 message 的自定义错误。" hints='["Rust 侧实现 IntoResponse：状态码 + Json(ApiError)", "前端先检查 res.ok，再按 ApiError 解析 body", "别直接用 res.json() as T 就完事"]' solution="// Rust\nimpl axum::response::IntoResponse for ApiError {\n    fn into_response(self) -&gt; axum::response::Response {\n        (axum::http::StatusCode::from_u16(self.code).unwrap(), axum::Json(self)).into_response()\n    }\n}\n\n// TS\nconst err = (await res.json()) as ApiError;\nthrow new Error(err.message);" explain="把错误也纳入同一套生成契约，前端就不用猜服务端失败时返回什么形状。" />
+<Exercise title="给错误响应也生成类型" task="让所有接口失败时返回统一的 `ApiError` JSON（已在 dto.rs 定义），在前端写一个 `apiFetch&lt;T&gt;()` 包装：非 2xx 时解析成 `ApiError` 并抛出带 message 的自定义错误。" hints='["Rust 侧实现 IntoResponse：状态码 + Json(ApiError)", "前端先检查 res.ok，再按 ApiError 解析 body", "别直接用 res.json() as T 就完事"]' solution="// Rust\nimpl axum::response::IntoResponse for ApiError {\n    fn into_response(self) -&gt; axum::response::Response {\n        (axum::http::StatusCode::from_u16(self.code).unwrap(), axum::Json(self)).into_response()\n    }\n}\n\n// TS\nconst err = (await res.json()) as ApiError;\nthrow new Error(err.message);" explain="把错误也纳入同一套生成契约，前端就不用猜服务端失败时返回什么形状。" />
 
 ## 常见坑
 
@@ -216,6 +219,6 @@ export async function addTodo(title: string, priority?: Priority): Promise<Todo>
 - 用 [第 60 讲 Leptos](/projects/frontend/leptos.md) 做前端并共享同一个 `Todo` struct，做到**连 TS 生成都省掉**。
 - 在 CI 里加一步：用生成的类型对真实 API 响应做运行时校验（`zod` / `valibot`）。
 
-<CheckList id="fullstack-check" title="验收清单" :items='["cargo test 能在 bindings/ 生成 .ts 文件", "axum 接口返回的 JSON 字段与生成的类型一致", "前端 import 生成类型且能通过 tsc", "CI 里加了 git diff --exit-code 防漂移", "Option / enum / camelCase 三处映射都验证过"]' />
+<CheckList id="fullstack-check" title="验收清单" :items='["cargo test 能在 bindings/ 生成 .ts 文件", "axum 接口返回的 JSON 字段与生成的类型一致", "前端 import 生成类型且能通过 tsc", "CI 里加了 git diff --exit-code 防漂移", "Option / enum / camelCase 三处映射都验证过", "跑通信号：前端生成的类型与 axum 侧一致，改错一个字段会编译失败"]' />
 
-[Rust × 前端专题回到总览 →](/projects/frontend/) · [继续看 第 64 讲 gRPC 微服务 →](/projects/grpc.md)
+[上一讲：第 62 讲 →](/projects/frontend/node-addon.md) · [Rust × 前端专题回到总览 →](/projects/frontend/) · [继续看 第 64 讲 gRPC 微服务 →](/projects/grpc.md)

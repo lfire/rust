@@ -3,7 +3,7 @@ title: 第 64 讲 · tonic gRPC 微服务
 description: 用 protobuf 契约 + tonic 实现四种 RPC，理解强类型服务间通信、流式传输与优雅关闭。
 ---
 
-<StageHeader stage="L5 · 第 64 讲" level="★★★★☆" time="80 分钟" goal="写出可被 grpcurl 调用的 Rust gRPC 服务" prereq="L3 + L4 异步" />
+<StageHeader stage="L5 · 第 64 讲" level="★★★★☆" time="约 80 分钟" goal="写出可被 grpcurl 调用的 Rust gRPC 服务" prereq="L3 + L4 异步" />
 
 # 第 64 讲 · tonic gRPC 微服务
 
@@ -27,7 +27,7 @@ description: 用 protobuf 契约 + tonic 实现四种 RPC，理解强类型服�
 ```bash
 # protobuf 编译器（tonic-build 需要）
 brew install protobuf          # macOS；Linux 用 apt install protobuf-compiler
-cargo install grpcurl 2>/dev/null || true   # 或用 go 版 grpcurl 调试
+brew install grpcurl            # macOS；Linux 用 go install github.com/fullstorydev/grpcurl/cmd/grpcurl@latest
 ```
 
 ```toml
@@ -184,8 +184,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ```bash
 cargo run                       # 终端 1：服务端
-cargo run --bin client          # 终端 2：客户端
-grpcurl -plaintext -d '{"id":1}' 127.0.0.1:50051 todo.v1.TodoService/GetTodo
+cargo run --bin client          # 终端 2：client.rs 顶部需写 mod todo { tonic::include_proto!("todo.v1"); } 与 use todo::*;
+grpcurl -plaintext -proto proto/todo.proto -d '{"id":1}' 127.0.0.1:50051 todo.v1.TodoService/GetTodo
+# 未开启反射时必须带 -proto；方法名要写在地址后面，不能省
 ```
 
 <Callout type="warn" title="锁不要跨 await" text="`list_todos` 里先把 Vec 克隆成快照再 spawn，就是为了避免 `MutexGuard` 跨越 `.await`。标准库的 `MutexGuard` 不是 `Send`，编译器会直接拒绝；在异步服务里更推荐使用 `tokio::sync::Mutex` 或干脆用消息传递（[Channel](/concurrency/channels.md)）。" />
@@ -214,6 +215,6 @@ grpcurl -plaintext -d '{"id":1}' 127.0.0.1:50051 todo.v1.TodoService/GetTodo
 - 把 [KV Server 第 2 步](/projects/kv/2-network.md) 的自定义帧协议换成 gRPC，比较代码量与表达能力。
 - 用 `tonic-web` + grpc-web 让浏览器也能调用，串起 [前端专题](/projects/frontend/)。
 
-<CheckList id="grpc-check" title="验收清单" :items='["cargo run 能启动服务且 grpcurl 可调通", "四种 RPC 模式都实现并验证过", "错误用 Status 表达而非 panic", "加了优雅关闭", "知道锁不能跨 await"]' />
+<CheckList id="grpc-check" title="验收清单" :items='["cargo run 能启动服务且 grpcurl 可调通", "四种 RPC 模式都实现并验证过", "错误用 Status 表达而非 panic", "加了优雅关闭", "知道锁不能跨 await", "跑通信号：grpcurl 能列出服务方法并拿到一次正常响应"]' />
 
-[下一个场景：第 65 讲 边缘与 Serverless →](/projects/edge.md)
+[上一讲：第 63 讲 →](/projects/frontend/fullstack.md) · [下一个场景：第 65 讲 边缘与 Serverless →](/projects/edge.md)

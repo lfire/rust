@@ -3,7 +3,7 @@ title: 第 35 讲 · 消息传递：Channel
 description: mpsc 多生产者单消费者模型、send/recv 的所有权语义与典型并发架构。
 ---
 
-<StageHeader stage="L4 · 第 35 讲" level="★★★☆☆" time="15 分钟" goal="能用 channel 搭出生产者消费者流水线" prereq="线程 / Arc" />
+<StageHeader stage="L4 · 第 35 讲" level="★★★☆☆" time="约 45 分钟" goal="能用 channel 搭出生产者消费者流水线" prereq="线程 / Arc" />
 
 # 第 35 讲 · 消息传递：Channel
 
@@ -35,7 +35,7 @@ fn main() {
 
 1. `send` **拿走值的所有权** —— 发送后原变量不能再用。编译器借此保证「不会有一边发、一边改」的竞争。
 2. `recv()` 会阻塞直到有消息；`try_recv()` 不阻塞，返回 `Result`。
-3. `tx` 全部被丢弃（或 `rx` 被丢弃）时，通道关闭，`recv` 返回 `Err`。
+3. 所有 `tx` 被丢弃时通道关闭，`recv` 返回 `Err(RecvError)`；反过来若 `rx` 被丢弃，之后的 `send` 会返回 `Err(SendError)`。
 
 把一次 send / recv 画成时序图，就容易看清「值什么时候归谁」：
 
@@ -108,4 +108,4 @@ let (tx, rx) = mpsc::sync_channel(2);   // 容量为 2
 
 <CheckList id="channels-check" title="学完本节，你应该能…" :items='["写出多个生产者一个消费者的程序", "解释 send 为什么转移所有权", "说明通道何时关闭、recv 何时返回 Err", "知道 sync_channel 的背压作用"]' />
 
-[下一讲：Future 与 executor（第 36 讲）→](/concurrency/future-executor.md)
+[上一讲：第 34 讲 →](/concurrency/atomics.md) · [下一讲：Future 与 executor（第 36 讲）→](/concurrency/future-executor.md)

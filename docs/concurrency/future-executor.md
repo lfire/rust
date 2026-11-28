@@ -3,13 +3,13 @@ title: 第 36 讲 · Future 与 executor：异步的底层
 description: 手写最小 Future 与 block_on 执行器，理解 poll、Pending、Waker 与协作式调度。
 ---
 
-<StageHeader stage="L4 · 第 36 讲" level="★★★★★" time="35 分钟" goal="能说清 Future 为什么惰性、executor 如何驱动它" prereq="第 35 讲 Channel / L3 trait" />
+<StageHeader stage="L4 · 第 36 讲" level="★★★★★" time="约 80 分钟" goal="能说清 Future 为什么惰性、executor 如何驱动它" prereq="第 35 讲 Channel / L3 trait" />
 
 # 第 36 讲 · Future 与 executor：异步的底层
 
 前面几讲用**线程**做并发。但当程序要同时照看成千上万个网络连接时，线程就太贵了：每个线程自带栈（默认 2 MB）、切换要陷内核。异步用**任务（task）**替代线程：一个小得多的状态机，由少量工作线程轮流推进。这一讲把这个机制从零搭出来。
 
-> `async/await` 的语法与编译器生成的状态机留到 [第 37 讲](/concurrency/async.md)，异步 IO 与 Stream/Sink 见 [第 38 讲](/concurrency/async-io.md)。本讲只看底层契约。
+> `async/await` 的语法与编译器生成的状态机留到 [第 37 讲](/concurrency/async.md)。本讲后面偶尔会出现 `.await` 字样，先当成「等它完成」照抄即可。异步 IO 与 Stream/Sink 见 [第 38 讲](/concurrency/async-io.md)。本讲只看底层契约。
 
 ## 一、Future 是一个「还没完成的值」
 
@@ -24,6 +24,15 @@ pub enum Poll<T> {
     Pending,
 }
 ```
+
+第一次看这几行，先把四个符号当成名字记住，不用深究：
+
+| 符号 | 先这么记 |
+| --- | --- |
+| `Pin<&mut Self>` | 保证这个 Future 在内存里不会被挪动 |
+| `Context` | 装着 `Waker` 的袋子 |
+| `Waker` | 就绪时通知执行器「再 poll 一次」的铃 |
+| `Poll` | 只有两种结果：`Ready(值)` 或 `Pending` |
 
 三个要点：
 
@@ -99,24 +108,26 @@ use std::collections::VecDeque;
 
 struct Task {
     future: Mutex<Pin<Box<dyn Future<Output = ()> + Send>>>,
+    // 就绪队列必须跨线程共享：wake() 常常在别的线程里被调用
+    ready: Arc<Mutex<VecDeque<Arc<Task>>>>,
 }
 
 impl Wake for Task {
-    fn wake(self: Arc<Self>) { READY.with(|q| q.borrow_mut().push_back(self.clone())); }
-    fn wake_by_ref(self: &Arc<Self>) { READY.with(|q| q.borrow_mut().push_back(self.clone())); }
-}
-
-thread_local! {
-    static READY: std::cell::RefCell<VecDeque<Arc<Task>>> = Default::default();
+    fn wake(self: Arc<Self>) { self.ready.lock().unwrap().push_back(self.clone()); }
+    fn wake_by_ref(self: &Arc<Self>) { self.ready.lock().unwrap().push_back(self.clone()); }
 }
 
 fn block_on<F: Future<Output = ()> + Send + 'static>(future: F) {
-    let task = Arc::new(Task { future: Mutex::new(Box::pin(future)) });
-    READY.with(|q| q.borrow_mut().push_back(task.clone()));
+    let ready = Arc::new(Mutex::new(VecDeque::new()));
+    let task = Arc::new(Task {
+        future: Mutex::new(Box::pin(future)),
+        ready: ready.clone(),
+    });
+    ready.lock().unwrap().push_back(task.clone());
     let waker = Waker::from(task.clone());
 
     loop {
-        let Some(task) = READY.with(|q| q.borrow_mut().pop_front()) else {
+        let Some(task) = ready.lock().unwrap().pop_front() else {
             // 队列空：真实 executor 会在这里等 IO 事件，而不是忙等
             std::thread::yield_now();
             continue;
@@ -131,6 +142,8 @@ fn block_on<F: Future<Output = ()> + Send + 'static>(future: F) {
     }
 }
 ```
+
+> 为什么队列不用 `thread_local!`？上面 `Delay` 是在**子线程**里调用 `waker.wake()` 的；如果就绪队列是每个线程各一份，子线程把任务放进自己的队列，主线程永远取不到，程序会一直空转。真实 executor 的就绪队列都是跨线程共享的。
 
 这段约 30 行代码就是所有异步运行时的骨架：
 
@@ -186,7 +199,7 @@ async fn main() {
 | 概念 | 手写版 | tokio |
 | --- | --- | --- |
 | executor | `block_on` 循环 | 多线程 work-stealing 调度器 |
-| Waker | `thread_local` 队列 | 高效的任务队列 |
+| Waker | `Arc<Mutex<VecDeque>>` 就绪队列 | 高效的多线程任务队列 |
 | Reactor | 无（用线程 sleep 模拟） | epoll / kqueue / IOCP |
 | 定时器 | 手写 `Delay` | `tokio::time` |
 
@@ -198,7 +211,7 @@ async fn main() {
 
 <Quiz no="36-4" q="异步任务里跑一段 500ms 纯 CPU 计算且没有 await，会？" :options='["自动让出线程", "独占 worker 线程，其它任务饿死", "编译器拒绝", "自动开新线程"]' answer="1" explain="异步是协作式调度，只有 .await 才让出；重 CPU 任务要用 spawn_blocking。" />
 
-<Exercise title="给 Delay 加上输出值" task="把 `Delay` 改成 `type Output = u32` 的 Future，完成时返回一个 id；再写两个 `block_on` 任务并发跑（提示：executor 需要改成支持多任务、全部完成后才返回），观察总耗时是否接近单个任务的时长而不是两者之和。" hints='["Delay 里加字段 id: u32，Ready 时返回它", "多任务版 executor 用计数或 Vec&lt;Arc&lt;Task&gt;&gt; 跟踪未完成数量", "两个 100ms 的 Delay 并发，总耗时应约 100ms"]' solution="struct Delay { until: Instant, id: u32 }\n\nimpl Future for Delay {\n    type Output = u32;\n    fn poll(self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;u32&gt; {\n        if Instant::now() &gt;= self.until {\n            Poll::Ready(self.id)\n        } else {\n            let w = cx.waker().clone();\n            let until = self.until;\n            std::thread::spawn(move || {\n                std::thread::sleep(until.saturating_duration_since(Instant::now()));\n                w.wake();\n            });\n            Poll::Pending\n        }\n    }\n}" explain="并发的关键在于所有任务都注册了 Waker，谁先就绪谁被重新 poll，而不是串行等第一个完成。" />
+<Exercise title="给 Delay 加上输出值" task="把 `Delay` 改成 `type Output = u32` 的 Future，完成时返回一个 id；再写两个 `block_on` 任务并发跑（提示：executor 需要改成支持多任务、全部完成后才返回），观察总耗时是否接近单个任务的时长而不是两者之和。" hints='["Delay 里加字段 id: u32，Ready 时返回它", "多任务版 executor 用计数或 Vec&lt;Arc&lt;Task&gt;&gt; 跟踪未完成数量", "两个 100ms 的 Delay 并发，总耗时应约 100ms"]' solution="// 正文的 block_on 固定 Output = ()；下面是支持返回值与多任务的扩展版，可整段单独编译运行。\n// 两个 100ms 任务并发，总耗时约 103ms（而不是 200ms）。\nuse std::collections::VecDeque;\nuse std::future::Future;\nuse std::pin::Pin;\nuse std::sync::{Arc, Mutex};\nuse std::task::{Context, Poll, Wake, Waker};\nuse std::time::{Duration, Instant};\n\nstruct Task {\n    fut: Mutex&lt;Option&lt;Pin&lt;Box&lt;dyn Future&lt;Output = u32&gt; + Send&gt;&gt;&gt;&gt;,\n    ready: Arc&lt;Mutex&lt;VecDeque&lt;Arc&lt;Task&gt;&gt;&gt;&gt;,\n}\nimpl Wake for Task {\n    fn wake(self: Arc&lt;Self&gt;) { self.ready.lock().unwrap().push_back(self.clone()); }\n    fn wake_by_ref(self: &amp;Arc&lt;Self&gt;) { self.ready.lock().unwrap().push_back(self.clone()); }\n}\n\nfn block_on_all&lt;F: Future&lt;Output = u32&gt; + Send + 'static&gt;(fs: Vec&lt;F&gt;, total: usize) -&gt; Vec&lt;u32&gt; {\n    let ready: Arc&lt;Mutex&lt;VecDeque&lt;Arc&lt;Task&gt;&gt;&gt;&gt; = Arc::new(Mutex::new(VecDeque::new()));\n    for f in fs {\n        let t = Arc::new(Task { fut: Mutex::new(Some(Box::pin(f))), ready: ready.clone() });\n        ready.lock().unwrap().push_back(t);\n    }\n    let mut out = Vec::new();\n    while out.len() &lt; total {\n        let Some(t) = ready.lock().unwrap().pop_front() else {\n            std::thread::yield_now();\n            continue;\n        };\n        let waker = Waker::from(t.clone());\n        let mut cx = Context::from_waker(&amp;waker);\n        let mut slot = t.fut.lock().unwrap();\n        let Some(fut) = slot.as_mut() else { continue };\n        if let Poll::Ready(v) = fut.as_mut().poll(&amp;mut cx) {\n            *slot = None;\n            out.push(v);\n        }\n    }\n    out\n}\n\nstruct Delay { until: Instant, id: u32 }\nimpl Future for Delay {\n    type Output = u32;\n    fn poll(self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;u32&gt; {\n        if Instant::now() &gt;= self.until { return Poll::Ready(self.id); }\n        let w = cx.waker().clone();\n        let until = self.until;\n        std::thread::spawn(move || {\n            std::thread::sleep(until.saturating_duration_since(Instant::now()));\n            w.wake();\n        });\n        Poll::Pending\n    }\n}\nfn delay(ms: u64, id: u32) -&gt; Delay {\n    Delay { until: Instant::now() + Duration::from_millis(ms), id }\n}\nfn main() {\n    let start = Instant::now();\n    let out = block_on_all(vec![delay(100, 1), delay(100, 2)], 2);\n    println!(&quot;结果 {:?}，耗时 {:?}&quot;, out, start.elapsed());\n}" explain="并发的关键在于所有任务都注册了 Waker，谁先就绪谁被重新 poll，而不是串行等第一个完成。" />
 
 ## 常见坑
 

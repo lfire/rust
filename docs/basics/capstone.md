@@ -3,11 +3,11 @@ title: 第 15 讲 · 阶段综合 · 写一个成绩统计程序
 description: 把 L2 的变量、类型、函数、控制流、match、Cargo 测试串成一个完整小程序，并做一次代码评审。
 ---
 
-<StageHeader stage="L2 · 第 15 讲" level="★★☆☆☆" time="60 分钟" goal="独立写出并测试一个几十行的完整程序" prereq="L2 全部" />
+<StageHeader stage="L2 · 第 15 讲" level="★★☆☆☆" time="约 60 分钟" goal="独立写出并测试一个几十行的完整程序" prereq="L2 全部" />
 
 # 第 15 讲 · 阶段综合 · 写一个成绩统计程序
 
-学完 L2 前几讲的语法零件，是时候把它们装成一台能跑的机器了。这一讲以 L2 语法为主，会提前用到少量 L3 写法（struct / enum / Result，照抄即可，第 23–27 讲展开），只做三件事：**写一个完整程序 → 写测试 → 回头评审自己的代码**。
+学完 L2 前几讲的语法零件，是时候把它们装成一台能跑的机器了。完整程序里还会提前用到 L3 的写法（struct / enum / Result / 迭代器 / 闭包 / `?` 等），看不懂可以先整段照抄跑通，[第 23–30 讲](/core/) 会逐一展开。这一讲只做三件事：**写一个完整程序 → 写测试 → 回头评审自己的代码**。
 
 ## 需求
 
@@ -185,7 +185,7 @@ cargo run
 
 <Quiz no="15-2" q="把解析逻辑放进 `parse()` 而不是 main，最大好处是？" :options='["代码更短", "纯函数可单元测试，且不依赖 IO", "编译更快", "可以不用 Result"]' answer="1" explain="可测试性与职责分离是这一讲的核心训练目标。" />
 
-<Exercise title="加中位数与及格率" task="新增 `fn median(&amp;[Student]) -&gt; Option&lt;f64&gt;` 和 `fn pass_rate(&amp;[Student]) -&gt; Option&lt;f64&gt;`，并在输出里打印；各补一个单元测试（偶数个数据时中位数取中间两数平均）。" hints='["中位数要先排序，可以用传入已排序的切片或内部克隆后排序", "偶数个取 (a+b)/2，注意转 f64 后再除", "空列表仍返回 None"]' solution="fn median(sorted: &amp;[Student]) -&gt; Option&lt;f64&gt; {\n    let n = sorted.len();\n    if n == 0 { return None; }\n    let mid = n / 2;\n    Some(if n % 2 == 0 {\n        (sorted[mid - 1].score + sorted[mid].score) as f64 / 2.0\n    } else {\n        sorted[mid].score as f64\n    })\n}\n\nfn pass_rate(list: &amp;[Student]) -&gt; Option&lt;f64&gt; {\n    if list.is_empty() { return None; }\n    let n = list.iter().filter(|s| s.score &gt;= 60).count();\n    Some(n as f64 / list.len() as f64 * 100.0)\n}" explain="注意 median 依赖已排序切片；在签名或注释里写清前置条件，比在函数里偷偷排序更好。" />
+<Exercise title="加中位数与及格率" task="新增 `fn median(&amp;[Student]) -&gt; Option&lt;f64&gt;` 和 `fn pass_rate(&amp;[Student]) -&gt; Option&lt;f64&gt;`，各补一个单元测试，再把结果加进 `main` 的打印；偶数个数据时中位数取中间两数平均。参考答案只给两个函数，`#[test]` 与打印行请基于本讲完整程序里的 `Student` 自己补上。" hints='["中位数要先排序，可以用传入已排序的切片或内部克隆后排序", "偶数个取 (a+b)/2，注意转 f64 后再除", "空列表仍返回 None"]' solution="fn median(sorted: &amp;[Student]) -&gt; Option&lt;f64&gt; {\n    let n = sorted.len();\n    if n == 0 { return None; }\n    let mid = n / 2;\n    Some(if n % 2 == 0 {\n        (sorted[mid - 1].score + sorted[mid].score) as f64 / 2.0\n    } else {\n        sorted[mid].score as f64\n    })\n}\n\nfn pass_rate(list: &amp;[Student]) -&gt; Option&lt;f64&gt; {\n    if list.is_empty() { return None; }\n    let n = list.iter().filter(|s| s.score &gt;= 60).count();\n    Some(n as f64 / list.len() as f64 * 100.0)\n}" explain="注意 median 依赖已排序切片；在签名或注释里写清前置条件，比在函数里偷偷排序更好。" />
 
 ## 扩展挑战
 
@@ -195,5 +195,8 @@ cargo run
 - 用 `proptest` 做属性测试：任意输入都不应 panic。
 
 <CheckList id="capstone-check" title="验收清单" :items='["cargo test 全部通过且覆盖非法输入", "程序不因坏数据 panic", "至少有一个 enum 表达业务概念", "逻辑拆成可单测的纯函数", "按评审清单改掉了至少两处问题"]' />
+
+
+**L2 出口自查**：这一讲的成绩统计程序就是 L2 的验收题 —— 不看参考答案能重写一遍、补一个 `#[test]`、并且自己加过一次外部依赖，就达标了。回到 [六阶段出口标准](/guide/curriculum.md) 勾一次再进 L3；L3 会明显变难，带着缺口进去很吃亏。
 
 [上一讲：第 14 讲 Cargo 与项目结构 →](/basics/cargo.md) · [接下来：所有权初体验（过渡页）→](/basics/ownership-first-look.md) · [进入阶段三：核心机制 →](/core/)

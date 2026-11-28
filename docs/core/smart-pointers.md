@@ -3,7 +3,7 @@ title: 第 30 讲（上）· 智能指针
 description: Box、Rc、RefCell、Cow 的实现原理、循环引用与 Weak，以及按场景选型。
 ---
 
-<StageHeader stage="L3 · 第 30 讲（上）" level="★★★★☆" time="25 分钟" goal="能按场景选出合适的智能指针并说清原理" prereq="第 29 讲 泛型与 trait bound" />
+<StageHeader stage="L3 · 第 30 讲（上）" level="★★★★☆" time="约 70 分钟" goal="能按场景选出合适的智能指针并说清原理" prereq="第 29 讲 泛型与 trait bound" />
 
 # 第 30 讲（上）· 智能指针
 
@@ -71,7 +71,7 @@ enum List {
 let drawables: Vec<Box<dyn std::fmt::Debug>> = vec![Box::new(1), Box::new("a")];
 ```
 
-进阶用法：`Box::leak(b)` 故意泄漏出一份 `&'static mut T`（框架初始化时偶尔用）；`Box<[T]>` 是固定长度的堆切片，比 `Vec<T>` 少一个 capacity 字段；`Pin<Box<T>>` 用于自引用结构（第 37 讲）。
+进阶用法：`Box::leak(b)` 故意泄漏出一份 `&'static mut T`（框架初始化时偶尔用）；`Box<[T]>` 是固定长度的堆切片，比 `Vec<T>` 少一个 capacity 字段；`Pin<Box<T>>` 用于自引用结构（第 37 讲）。这里的 `'static` 与 `Pin` 分别到 [第 31 讲](/concurrency/send-sync.md) 和 [第 37 讲](/concurrency/async.md) 展开，先照抄即可。
 
 ## 四、`Rc<T>`：一个值多个所有者
 
@@ -129,7 +129,7 @@ fn main() {
 | 能否拿引用 | 能 | 不能（只能整体拷贝进出） |
 | 适用 | 任意 T | Copy 类型 |
 
-`Rc<RefCell<T>>` 是单线程「多个所有者 + 都能改」的经典组合（[L5 手写 MPSC](/projects/mpsc-channel.md) 会换成线程安全版 `Arc<Mutex> + Condvar`）。
+`Rc<RefCell<T>>` 是单线程「多个所有者 + 都能改」的经典组合（[L5 手写 MPSC](/projects/mpsc-channel.md) 会换成线程安全版 `Arc<Mutex> + Condvar`；`Condvar` 到 [第 34 讲](/concurrency/atomics.md) 展开，这里先照抄）。
 
 <Callout type="idea" title="优先让编译期规则通过" text="`RefCell` 只应用在「编译期无法表达、但逻辑上确实安全」的场景：实现某些数据结构、mock 对象、观察者模式。能用 `&mut` 或调整结构解决的，别用 RefCell —— 把错误从编译期推到运行时是明显的退让。" />
 

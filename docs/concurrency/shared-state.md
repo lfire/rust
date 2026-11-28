@@ -3,7 +3,7 @@ title: 第 33 讲 · 共享状态 Arc + Mutex
 description: Arc 与 Mutex 的两层包装、Guard 自动解锁、锁粒度与死锁预防。
 ---
 
-<StageHeader stage="L4 · 第 33 讲" level="★★★★☆" time="18 分钟" goal="能安全地让多个线程改同一份数据" prereq="第 32 讲 线程与 move 闭包" />
+<StageHeader stage="L4 · 第 33 讲" level="★★★★☆" time="约 40 分钟" goal="能安全地让多个线程改同一份数据" prereq="第 32 讲 线程与 move 闭包" />
 
 # 第 33 讲 · 共享状态 `Arc` + `Mutex`
 

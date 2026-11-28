@@ -3,7 +3,7 @@ title: 第 53 讲 · unsafe Rust 与 FFI
 description: 裸指针、extern C、repr(C) 与安全封装，掌握 Rust 与 C/系统库互操作的边界。
 ---
 
-<StageHeader stage="L5 · 第 53 讲" level="★★★★★" time="75 分钟" goal="能安全地封装一个 C 函数并把 Rust 暴露成 C 库" prereq="L3 全部 + L4 基础" />
+<StageHeader stage="L5 · 第 53 讲" level="★★★★★" time="约 75 分钟" goal="能安全地封装一个 C 函数并把 Rust 暴露成 C 库" prereq="L3 全部 + L4 基础" />
 
 # 第 53 讲 · unsafe Rust 与 FFI
 
@@ -27,6 +27,26 @@ PyO3 这类框架会把 FFI 细节整个包起来 —— [第 54 讲](/projects/
 /* clib/mathx.h */
 int32_t clamp_i32(int32_t v, int32_t lo, int32_t hi);
 void    sum_array(const int32_t *ptr, size_t len, int64_t *out);
+```
+
+光有声明还不够，`build.rs` 要编译的是下面这份实现，放进同一个 `clib/` 目录：
+
+```c
+/* clib/mathx.c */
+#include <stdint.h>
+#include <stddef.h>
+
+int32_t clamp_i32(int32_t v, int32_t lo, int32_t hi) {
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
+void sum_array(const int32_t *ptr, size_t len, int64_t *out) {
+    int64_t total = 0;
+    for (size_t i = 0; i < len; i++) total += ptr[i];
+    *out = total;
+}
 ```
 
 ```toml
@@ -76,7 +96,7 @@ fn main() {
 
 ## 三、字符串与所有权边界
 
-C 字符串是 `\0` 结尾的 `char*`，Rust 的 `String` 不是。跨边界要用 `CString` / `CStr`：
+C 字符串是 `\0` 结尾的 `char*`，Rust 的 `String` 不是。跨边界要用 `CString` / `CStr`（下面这段额外用到 `anyhow`，先在 `[dependencies]` 加 `anyhow = "1"`）：
 
 ```rust
 use std::ffi::{CStr, CString};
@@ -117,7 +137,8 @@ use std::os::raw::c_int;
 /// 导出给 C：返回堆上字符串长度；调用方需调用 rust_free_string 释放
 #[no_mangle]
 pub extern "C" fn rust_describe(value: c_int) -> *mut c_char {
-    let text = format!("value={}\0", value);
+    // 不要自己塞 \0：CString::new 遇到内部 NUL 会返回 Err，unwrap 会 panic 并跨过 FFI 边界
+    let text = format!("value={}", value);
     // into_raw 把所有权交给 C 侧
     std::ffi::CString::new(text).unwrap().into_raw() as *mut c_char
 }
@@ -173,6 +194,6 @@ rust_free_string(s);
 - 加 `catch_unwind` + 错误码，保证任何 Rust panic 都不会跨过 C ABI。
 - 把 [第 44 讲 图片服务器](/projects/image-server.md) 的滤镜抽成 cdylib，给 C / Python / Node 三端复用。
 
-<CheckList id="ffi-check" title="验收清单" :items='["能说出 unsafe 开放的五种能力", "每个 unsafe 块都有 SAFETY 注释", "跨 FFI 的结构体用了 repr(C)", "字符串用 CString / CStr 且所有权清晰", "对外暴露的是安全 API，调用方不必写 unsafe"]' />
+<CheckList id="ffi-check" title="验收清单" :items='["能说出 unsafe 开放的五种能力", "每个 unsafe 块都有 SAFETY 注释", "跨 FFI 的结构体用了 repr(C)", "字符串用 CString / CStr 且所有权清晰", "对外暴露的是安全 API，调用方不必写 unsafe", "跑通信号：C 侧能调用 Rust 导出的函数，且 CString 转换不 panic"]' />
 
 [上一讲：第 52 讲 Actor 模型 →](/projects/actor.md) · [下一讲：第 54 讲 用 PyO3 写 Python 扩展 →](/projects/pyo3.md) · [回到场景地图 →](/projects/)

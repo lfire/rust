@@ -3,7 +3,7 @@ title: 第 40 讲 · mini-grep 文件搜索
 description: 一个真正的命令行工具：参数解析、读文件、大小写开关、退出码与单元测试。
 ---
 
-<StageHeader stage="L5 · 第 40 讲" level="★★☆☆☆" time="60 分钟" goal="做出符合命令行惯例、可测试的工具" prereq="L2 + L3 错误处理" />
+<StageHeader stage="L5 · 第 40 讲" level="★★☆☆☆" time="约 60 分钟" goal="做出符合命令行惯例、可测试的工具" prereq="L2 + L3 错误处理" />
 
 # 第 40 讲 · mini-grep 文件搜索
 
@@ -135,6 +135,16 @@ mod tests {
 }
 ```
 
+先建好项目并准备示例文件：
+
+```bash
+cargo new mini-grep && cd mini-grep
+cargo add clap -F derive anyhow
+printf 'Rust is fast.\nRust is safe.\nHello world.\n' > poem.txt
+```
+
+下面的命令都在这个目录里执行；`tests/cli.rs` 是集成测试，需要自己新建（正文的单元测试在 `src/lib.rs` 里）。
+
 ```bash
 cargo run -- Rust poem.txt
 cargo run -- -i rust poem.txt
@@ -167,6 +177,6 @@ cargo run -- --help
 - 递归遍历目录（`walkdir`），把单文件工具升级成项目级搜索。
 - 加基准测试（`criterion`），看看 `to_lowercase()` 在大文件上的开销。
 
-<CheckList id="minigrep-check" title="验收清单" :items='["--help 能显示参数说明", "大小写开关与环境变量都生效", "错误输出到 stderr 且退出码非 0", "cargo test 三个用例全绿"]' />
+<CheckList id="minigrep-check" title="验收清单" :items='["--help 能显示参数说明", "大小写开关与环境变量都生效", "错误输出到 stderr 且退出码非 0", "cargo test 三个用例全绿", "跑通信号：cargo run 带参数搜索能打印匹配行，且 cargo test 全绿"]' />
 
-[下一个项目：第 41 讲 网页抓取转 Markdown →](/projects/scrape-url.md)
+[上一讲：第 39 讲 →](/projects/guess-number.md) · [下一个项目：第 41 讲 网页抓取转 Markdown →](/projects/scrape-url.md)

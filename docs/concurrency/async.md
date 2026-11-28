@@ -3,7 +3,7 @@ title: 第 37 讲 · async/await、Waker 与 Pin
 description: async fn 编译成什么状态机、Waker 如何唤醒、Pin 为何必要，以及 Unpin 与常见陷阱。
 ---
 
-<StageHeader stage="L4 · 第 37 讲" level="★★★★★" time="30 分钟" goal="能说清 async fn 编译后的状态机与 Pin 的作用" prereq="第 36 讲 Future 与 executor" />
+<StageHeader stage="L4 · 第 37 讲" level="★★★★★" time="约 75 分钟" goal="能说清 async fn 编译后的状态机与 Pin 的作用" prereq="第 36 讲 Future 与 executor" />
 
 # 第 37 讲 · `async/await`、Waker 与 Pin
 
@@ -114,7 +114,7 @@ fn main() {
 }
 ```
 
-<Callout type="idea" title="初学阶段怎么用" text="写 `async fn` 时**完全不用手写 Pin** —— 编译器替你处理。只有手写 `impl Future`、实现自引用结构、或读 tokio 源码时才会遇到。看到 `Pin<&mut Self>` 知道它是「别移动我，我里面有自引用」就够了。" />
+<Callout type="idea" title="初学阶段怎么用" text="写 `async fn` 时**完全不用手写 Pin** —— 编译器替你处理。只有手写 `impl Future`、实现自引用结构、或读 tokio 源码时才会遇到。看到 `Pin&lt;&mut Self&gt;` 知道它是「别移动我，我里面有自引用」就够了。" />
 
 <CodeTabs title="Pin 相关写法" :tabs='[{"label":"业务代码（常见）","code":"async fn handler() -&gt; u32 { 42 }\n\n#[tokio::main]\nasync fn main() {\n    println!(\"{}\", handler().await);\n}","note":"编译器全权处理 Pin"},{"label":"手写 Future（少见）","code":"impl Future for MyFuture {\n    type Output = ();\n    fn poll(self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;\x27_\x27&gt;)\n      -&gt; Poll&lt;()&gt; { /* ... */ }\n}","note":"需要 Pin::get_unchecked_mut 或 pin-project 等辅助"}]' />
 
@@ -146,7 +146,20 @@ fn main() {
 
 <Quiz no="37-4" q="关于 Waker，哪些说法正确？" :options='["wake 只是把任务标记为就绪，不立刻执行", "wake_by_ref 不消费 Waker", "Future 应能容忍被多 poll 一次", "每次 Pending 都必须新建线程来 wake"]' answer="0,1,2" multi="true" explain="唤醒由 Reactor 统一处理，绝不是一个 Future 一个线程。" />
 
-<Exercise title="找出三处 Send 问题" task="下面 async 函数里有哪些值跨 `.await` 存活后会导致 future 不是 Send？逐一说明并给出替换方案。" hints='["Rc 换 Arc", "RefCell 换 Mutex 或 tokio::sync::Mutex", "std::sync::MutexGuard 要在 await 前 drop"]' solution="// 原：Rc、RefCell、MutexGuard 跨 await 存活\n// 改：\nlet shared = Arc::new(tokio::sync::Mutex::new(0));\n{\n    let mut guard = shared.lock().await;\n    *guard += 1;\n}   // guard 在这里释放\ntokio::time::sleep(Duration::from_millis(1)).await;  // 之后不再持有锁" explain="核心思路：await 之前结束所有非 Send 值的生命周期，或换成对应的线程安全类型。" />
+下面这个 async 函数里有三个值跨 `.await` 存活：
+
+```rust
+async fn risky() {
+    let rc = std::rc::Rc::new(1);
+    let cell = std::cell::RefCell::new(2);
+    let m = std::sync::Mutex::new(3);
+    let guard = m.lock().unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+    println!("{} {} {}", rc, cell.borrow(), *guard);
+}
+```
+
+<Exercise title="找出三处 Send 问题" task="下面 async 函数里有哪些值跨 `.await` 存活后会导致 future 不是 Send？逐一说明并给出替换方案。" hints='["Rc 换 Arc", "RefCell 换 Mutex 或 tokio::sync::Mutex", "std::sync::MutexGuard 要在 await 前 drop"]' solution="use std::sync::Arc;\nuse std::time::Duration;\n\nasync fn fixed() {\n// 原：Rc、RefCell、MutexGuard 跨 await 存活\n// 改：\nlet shared = Arc::new(tokio::sync::Mutex::new(0));\n{\n    let mut guard = shared.lock().await;\n    *guard += 1;\n}   // guard 在这里释放\ntokio::time::sleep(Duration::from_millis(1)).await;  // 之后不再持有锁\n}" explain="核心思路：await 之前结束所有非 Send 值的生命周期，或换成对应的线程安全类型。" />
 
 ## 常见坑
 

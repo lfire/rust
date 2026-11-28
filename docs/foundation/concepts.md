@@ -3,7 +3,7 @@ title: 第 04 讲 · 程序、数据、值与类型
 description: L1 的起点：程序怎么跑起来、值和类型是什么关系、为什么 Rust 默认不可变，并给出本阶段的术语地图。
 ---
 
-<StageHeader stage="L1 · 第 04 讲" level="★☆☆☆☆" time="18 分钟" goal="能说清程序、值、类型与绑定的关系" prereq="无，本讲是 L1 起点" />
+<StageHeader stage="L1 · 第 04 讲" level="★☆☆☆☆" time="约 55 分钟" goal="能说清程序、值、类型与绑定的关系" prereq="无，本讲是 L1 起点" />
 
 # 第 04 讲 · 程序、数据、值与类型
 
@@ -43,7 +43,7 @@ src/main.rs  ──rustc / cargo build──▶  可执行文件  ──运行�
 值     "hello"     类型  &str       → 一段文字的视图
 ```
 
-同一串二进制位 `0100 0010`，按 `i32` 读是 66，按 `char` 读是字母 B。类型就是「解读方式」的约定 —— 数据本身没有类型，是程序**决定**按什么类型去读它。
+同一个字节 `0100 0010`，按 `u8` 读是数字 66，按 ASCII 字符读是字母 B。类型就是「解读方式」的约定 —— 数据本身没有类型，是程序**决定**按什么类型去读它。（`i32` 要占 4 个字节，不能只拿 8 位去读；Rust 的 `char` 是 4 字节的 Unicode 标量值，也不等同于一个字节。）
 
 Rust 是**静态强类型**语言：每个值的类型在编译期就确定，而且不会偷偷帮你把字符串转成数字。好处是大量错误在编译期就被发现。具体语法见 [第 09 讲](/basics/variables.md)，字符串见 [第 10 讲](/basics/strings.md)。
 
@@ -94,7 +94,7 @@ fn main() {
 }
 ```
 
-<Callout type="warn" title="最容易踩的一处" text="函数体最后一行如果加了分号，它就从「返回值」变成「语句」，函数返回空元组 ()，于是报类型错误。记住：要返回就不写分号。" />
+<Callout type="warn" title="最容易踩的一处" text="函数体最后一行如果加了分号，它就从「返回值」变成「语句」，函数返回单元类型 ()（也叫空元组），于是报类型错误。记住：要返回就不写分号。" />
 
 <Predict no="04-1" q="这段程序输出什么？" :options='["大 6", "大 ()", "编译错误", "小 6"]' answer="0" output="大 6" explain="if 作为表达式返回 &quot;大&quot;；代码块里最后一个表达式 t * 3 没有分号，因此代码块的值是 6。" />
 
@@ -118,7 +118,7 @@ fn main() {
 
 <FillBlank tpl="fn main() {\n    let n = 4;\n    let kind = ___ n > 3 { &quot;big&quot; } else { &quot;small&quot; };\n    println!(&quot;{}&quot;, kind);\n}" answers="if" hint="Rust 里分支结构本身可以作为表达式使用。" explain="if 是表达式，两个分支必须返回同一类型；这里都返回字符串切片。" />
 
-<Exercise title="标出类型并算一次温度" task="声明 let celsius: f64 = 25.0;，算出华氏温度 f = c * 9.0 / 5.0 + 32.0 并打印；再试着把 celsius 声明成 i32，看编译器会怎么说。" hints='["浮点数要写 25.0 而不是 25", "公式是 c * 9.0 / 5.0 + 32.0", "把 f64 换成 i32 后，9.0 这类字面量会造成类型不匹配"]' solution="fn main() {\n    let celsius: f64 = 25.0;\n    let fahrenheit = celsius * 9.0 / 5.0 + 32.0;\n    println!(&quot;{} 摄氏度 = {} 华氏度&quot;, celsius, fahrenheit);\n}" explain="输出 25 摄氏度 = 77 华氏度；类型注解一旦改变，参与运算的字面量也必须跟着改。" />
+<Exercise title="标出类型并算一次温度" task="声明 let celsius: f64 = 25.0;，算出华氏温度 f = celsius * 9.0 / 5.0 + 32.0 并打印；再试着把 celsius 声明成 i32，看编译器会怎么说。" hints='["浮点数要写 25.0 而不是 25", "公式是 celsius * 9.0 / 5.0 + 32.0", "把 f64 换成 i32 后，9.0 这类字面量会造成类型不匹配"]' solution="fn main() {\n    let celsius: f64 = 25.0;\n    let fahrenheit = celsius * 9.0 / 5.0 + 32.0;\n    println!(&quot;{} 摄氏度 = {} 华氏度&quot;, celsius, fahrenheit);\n}" explain="输出 25 摄氏度 = 77 华氏度；类型注解一旦改变，参与运算的字面量也必须跟着改。" />
 
 ## 常见坑
 

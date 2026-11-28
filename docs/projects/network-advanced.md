@@ -3,9 +3,11 @@ title: 第 48 讲 · 网络编程进阶
 description: 连接管理、心跳与优雅关闭，控制面与数据面分离，以及 P2P 场景下的背压设计。
 ---
 
-<StageHeader stage="L5 · 第 48 讲" level="★★★★☆" time="70 分钟" goal="写出能管理大量长连接并干净退出的服务" prereq="KV 第 2 步 网络与协议帧 + L4 异步" />
+<StageHeader stage="L5 · 第 48 讲" level="★★★★☆" time="约 70 分钟" goal="写出能管理大量长连接并干净退出的服务" prereq="KV 第 2 步 网络与协议帧 + L4 异步" />
 
 # 第 48 讲 · 网络编程进阶
+
+<Callout type="note" title="本讲是设计推演，不要求拼出可运行工程" text="这一讲讲的是连接管理与优雅关闭的**架构决策**，代码块是片段，用来说明「关停信号怎么广播、宽限期怎么等任务收敛」，不是一份能 cargo run 的完整项目。别花时间拼片段：重点看懂三步关停流程，并能说出自己项目里该在哪一步加。真正可跑的服务在 [第 44 讲](/projects/image-server.md) 与 [第 47 讲 KV 第 3 步](/projects/kv/3-async.md)，本讲验收清单也按「能不能讲清设计」来勾。" />
 
 [KV 第 2 步](/projects/kv/2-network.md) 做到了「一连接一任务」，但真实服务还要回答：连接谁在管？断开怎么感知？关服务时在途请求怎么办？慢客户端会不会拖垮整机？这一讲把这些问题收进一个**连接管理器**。
 
@@ -22,6 +24,8 @@ description: 连接管理、心跳与优雅关闭，控制面与数据面分离�
 
 <Callout type="idea" title="控制面 / 数据面分离" text="把「管理所有连接」的逻辑和「处理某一个连接」的逻辑分开：前者是控制面，操作的是注册表与广播通道；后者是数据面，只关心一个 socket 的读写。这样加监控、加限流、加优雅关闭都不会侵入协议代码 —— 和 [KV 第 1 步](/projects/kv/1-memory.md) 的 trait 分层是同一套思路。" />
 
+按讲次顺序，上一讲（第 47 讲）已给 KV 加过 TLS 与 Stream/Sink；本讲另起独立的连接管理场景，代码从手写 `read_frame` 开始，两条线不共享文件。
+
 ## 依赖
 
 ```toml
@@ -32,7 +36,7 @@ tracing = "0.1"
 anyhow = "1"
 ```
 
-<StepBox title="分步实现" :steps='[{"title":"定义注册表","body":"`Arc&lt;DashMap&lt;u64, mpsc::Sender&lt;Frame&gt;&gt;&gt;` 保存每个连接的写通道。","tip":"写通道让控制面能主动推消息，而不必持有 socket。"},{"title":"连接任务自注销","body":"spawn 时插入注册表，用一个 Drop 守卫在任务结束时按 id 移除。","tip":"比在每个错误分支手动 remove 可靠得多。"},{"title":"有界发件箱","body":"`mpsc::channel(32)`，满时 send 等待而不是无限缓冲。","tip":"容量就是背压阈值，按业务延迟目标调。"},{"title":"关停广播","body":"`broadcast::channel(1)`，主循环 select! 同时等 accept 与 ctrl_c。","tip":"每个连接任务也在 select! 里监听关停信号。"},{"title":"心跳超时","body":"`tokio::time::timeout` 包住读帧，超时则主动断开并记日志。"},{"title":"等待收敛","body":"用 JoinSet 收集任务，关停后给一个宽限期再 abort 残余任务。"}]' />
+<StepBox title="分步实现" :steps='[{"title":"定义注册表","body":"`Arc&lt;Mutex&lt;HashMap&lt;u64, mpsc::Sender&lt;Frame&gt;&gt;&gt;&gt;` 保存每个连接的写通道（与下面完整代码一致）。","tip":"写通道让控制面能主动推消息，而不必持有 socket。"},{"title":"连接任务自注销","body":"spawn 时插入注册表，用一个 Drop 守卫在任务结束时按 id 移除。","tip":"比在每个错误分支手动 remove 可靠得多。"},{"title":"有界发件箱","body":"`mpsc::channel(32)`，满时 send 等待而不是无限缓冲。","tip":"容量就是背压阈值，按业务延迟目标调。"},{"title":"关停广播","body":"`broadcast::channel(1)`，主循环 select! 同时等 accept 与 ctrl_c。","tip":"每个连接任务也在 select! 里监听关停信号。"},{"title":"心跳超时","body":"`tokio::time::timeout` 包住读帧，超时则主动断开并记日志。"},{"title":"等待收敛","body":"用 JoinSet 收集任务，关停后给一个宽限期再 abort 残余任务。"}]' />
 
 ## 完整代码（连接管理器骨架）
 
@@ -84,7 +88,7 @@ async fn handle_conn(
 ) {
     let _guard = ConnGuard { id, registry: registry.clone() };
     let (tx, mut rx) = mpsc::channel::<Frame>(32);   // 有界：天然背压
-    registry.lock().await.insert(id, tx);
+    registry.lock().await.insert(id, tx.clone());
 
     loop {
         tokio::select! {
@@ -103,7 +107,7 @@ async fn handle_conn(
                         let resp = req;                 // 示例：原样回显
                         let mut out = (resp.len() as u32).to_be_bytes().to_vec();
                         out.extend_from_slice(&resp);
-                        if rx.try_send(out).is_err() {
+                        if tx.try_send(out).is_err() {
                             tracing::warn!(id, "发件箱积压，触发背压");
                         }
                     }
@@ -201,6 +205,6 @@ async fn main() -> Result<()> {
 - 用 `yamux` 做多路复用（[KV 第 4 步](/projects/kv/4-refactor.md)），再看连接管理器要怎么改。
 - 做一个最小 P2P：节点之间互换地址列表，用同样的帧协议通信。
 
-<CheckList id="net-adv-check" title="验收清单" :items='["连接建立与断开都能在注册表里正确反映", "Ctrl+C 后在途请求有宽限期", "有界发件箱能阻止内存无限增长", "心跳超时会主动断开", "帧长度有上限校验"]' />
+<CheckList id="net-adv-check" title="验收清单" :items='["连接建立与断开都能在注册表里正确反映", "Ctrl+C 后在途请求有宽限期", "有界发件箱能阻止内存无限增长", "心跳超时会主动断开", "帧长度有上限校验", "跑通信号：能说清「广播关停 → 停止接新请求 → 宽限期等任务收敛」三步为什么能避免请求丢失，并指出自己项目里该在哪一步加"]' />
 
 [上一讲：第 47 讲 KV 第 3 步 TLS 与异步 →](/projects/kv/3-async.md) · [下一讲：第 49 讲 SQL / CSV 数据工具 →](/projects/sql-data-tool.md) · [KV 贯穿线：第 55 讲 大重构与 Pub/Sub →](/projects/kv/4-refactor.md)

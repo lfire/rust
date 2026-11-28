@@ -3,7 +3,7 @@ title: 第 24 讲 · enum、Option 与 Result
 description: 用 enum 表达「几种可能之一」，理解变体带数据、Option 消灭空值、Result 编码失败。
 ---
 
-<StageHeader stage="L3 · 第 24 讲" level="★★★☆☆" time="25 分钟" goal="能用 enum 建模并用 Option / Result 表达缺失与失败" prereq="第 23 讲 struct、impl 与方法" />
+<StageHeader stage="L3 · 第 24 讲" level="★★★☆☆" time="约 70 分钟" goal="能用 enum 建模并用 Option / Result 表达缺失与失败" prereq="第 23 讲 struct、impl 与方法" />
 
 # 第 24 讲 · enum、Option 与 Result
 
@@ -54,6 +54,8 @@ Message::Move{x:1,y:2}     → [ tag=2 ][ i32 ][ i32 ][ 填充      ]
 
 ## 二、`Option<T>`：没有空指针
 
+下面是标准库里的**简化定义**，用来看清形状；`<T>` 泛型到第 29 讲才展开，先记住 `Some(值)` / `None` 的用法即可，不需要自己定义。
+
 ```rust
 enum Option<T> {
     Some(T),
@@ -96,9 +98,11 @@ let d = maybe.ok_or("没有值");              // Result<i32, &str>
 | `?` | 在返回 Option 的函数里提前返回 None | 安全 |
 | `unwrap` / `expect` | 直接取出，None 时 panic | **仅原型 / 确定非空时用** |
 
-<Callout type="tip" title="为什么 Option 不是「语法糖」" text="它让「这里可能没有值」出现在**类型签名**里。调用方看到 `Option<User>` 就必须决定怎么处理 None，而不是像 JS 那样等到 `Cannot read property 'name' of null` 才发现。这类错误从运行时提前到了编译期。" />
+<Callout type="tip" title="为什么 Option 不是「语法糖」" text="它让「这里可能没有值」出现在**类型签名**里。调用方看到 `Option&lt;User&gt;` 就必须决定怎么处理 None，而不是像 JS 那样等到 `Cannot read property 'name' of null` 才发现。这类错误从运行时提前到了编译期。" />
 
 ## 三、`Result<T, E>`：把失败写进类型
+
+同样，`Result` 也是标准库类型，这里是简化示意，照着认 `Ok` / `Err` 就行。
 
 ```rust
 enum Result<T, E> {

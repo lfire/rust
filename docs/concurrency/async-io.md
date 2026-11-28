@@ -3,11 +3,13 @@ title: 第 38 讲 · 异步 IO、Stream / Sink 与 tokio
 description: Reactor 与异步 IO、tokio::net、Stream/Sink、select! 与超时取消，以及 KV Server 的异步帧封装。
 ---
 
-<StageHeader stage="L4 · 第 38 讲" level="★★★★★" time="32 分钟" goal="能写出异步网络读写并用 Stream/Sink 封装协议帧" prereq="第 37 讲 async/await、Waker 与 Pin" />
+<StageHeader stage="L4 · 第 38 讲" level="★★★★★" time="约 100 分钟" goal="能写出异步网络读写并用 Stream/Sink 封装协议帧" prereq="第 37 讲 async/await、Waker 与 Pin" />
 
 # 第 38 讲 · 异步 IO、`Stream` / `Sink` 与 tokio
 
 [上一讲](/concurrency/async.md) 讲了编译器把 `async fn` 变成什么。这一讲把整套机制落到**真实 IO**：网络怎么异步读写、连续消息怎么抽象成流、多个事件怎么同时等。学完这一讲，L4 就收尾了。
+
+<Callout type="tip" title="100 分钟，建议分 2 次" text="**第 1 次**：一～三节（异步 IO 为什么异步、AsyncRead/AsyncWrite 帧读写、Stream）；**第 2 次**：四～六节（select! 与取消、优雅关闭、与 L5 的连线）+ 清单。标为「五·补（可查阅）」的那一节是排障知识，可以遇到再读。这是 L4 抽象程度最高的一讲，第一次读不完很正常 —— 下一讲会明显变简单，别卡在这里。" />
 
 ## 一、异步 IO 到底「异步」在哪
 
@@ -60,9 +62,9 @@ async fn write_frame(s: &mut TcpStream, payload: &[u8]) -> Result<()> {
 }
 ```
 
-和 [KV 第 2 步 同步版](/projects/kv/2-network.md) 几乎一样，只多了 `.await` —— 但语义完全不同：等数据时线程已经去服务别的连接了。
+和 [KV 第 2 步 命令式 async 版](/projects/kv/2-network.md) 几乎一样：那一步还在手写逐帧读写的循环，本讲把它换成 `Stream` / `Sink` 的抽象 —— 但语义完全不同：等数据时线程已经去服务别的连接了。
 
-<Compare title="同步帧 vs 异步帧" :panels='[{"label":"同步（KV 第 2 步）","code":"let mut s = TcpStream::connect(addr)?;\ns.read_exact(&amp;mut buf)?;\n// 阻塞直到数据到达","note":"一个连接占一个线程"},{"label":"异步（本讲）","code":"let mut s = TcpStream::connect(addr).await?;\ns.read_exact(&amp;mut buf).await?;\n// Pending 时让出线程","note":"少量线程服务大量连接"}]' note="协议层逻辑不变，变的只是等待方式与承载并发的能力。" />
+<Compare title="同步帧 vs 异步帧" :panels='[{"label":"命令式 async（KV 第 2 步）","code":"let mut s = TcpStream::connect(addr)?;\ns.read_exact(&amp;mut buf).await?;\n// 手写逐帧循环，Pending 时让出线程","note":"一个连接一个异步任务，但仍手写逐帧循环"},{"label":"异步（本讲）","code":"let mut s = TcpStream::connect(addr).await?;\ns.read_exact(&amp;mut buf).await?;\n// Pending 时让出线程","note":"少量线程服务大量连接"}]' note="协议层逻辑不变，变的只是等待方式与承载并发的能力。" />
 
 ## 三、`Stream`：异步版 `Iterator`
 
@@ -104,10 +106,13 @@ async fn main() {
 
 ## 四、`select!`、超时与取消
 
+本节片段需要 `tokio`（features = ["full"]）、`futures = "0.3"` 与 `anyhow = "1"` 三个依赖，请在本地 cargo 项目里运行。
+
 一个连接常常要同时等多件事：新请求、关闭信号、心跳超时。
 
 ```rust
 use tokio::time::{timeout, Duration};
+use futures::StreamExt;   // 提供 Stream::next()
 
 async fn serve(mut frames: impl futures::Stream<Item = Vec<u8>> + Unpin,
                mut shutdown: tokio::sync::broadcast::Receiver<()>) {
@@ -165,7 +170,9 @@ async fn main() -> anyhow::Result<()> {
 | `tokio::task::spawn_blocking` | 把 CPU 密集 / 同步 IO 挪出异步线程 |
 | `CancellationToken`（tokio-util） | 比 broadcast 更清晰的关停传播 |
 
-## 补充：async 的传染性与同步边界
+### 五·补（可查阅）：async 的传染性与同步边界
+
+<Callout type="note" title="这一节可以等遇到再读" text="它解释的是「异步代码为什么会一路传染」「同步与异步边界怎么过」，属于工程里的排障知识，不是本讲必学主线。第一次读只要记住一句：async 函数要由运行时驱动，同步代码里不能直接 await。等 [第 47 讲 KV 第 3 步](/projects/kv/3-async.md) 真把服务异步化、或自己项目里出现「在同步函数里调异步」的报错时，再回来读这一节。" />
 
 写了几讲异步之后，有个现象值得单独点破：**`.await` 会顺着调用链往上传染**。原因只有两条规则 —— `async fn` 里的代码只有被 `.await` 才会真正执行，而 `.await` 只能写在 `async fn` / `async {}` 里。于是调用者也被迫变成异步：
 
@@ -180,7 +187,7 @@ async fn main() { println!("{}", foo3().await); }
 
 这就是很多人口中的「async 是个独立王国」：一旦入口选了异步，调用链上的函数、错误处理、trait 定义、测试写法都会跟着变。
 
-### 三道边界怎么过
+#### 三道边界怎么过
 
 | 场景 | 做法 | 为什么 |
 | --- | --- | --- |
@@ -245,6 +252,11 @@ fn main() {
 - `spawn_blocking` 承接 CPU 密集与同步 IO；优雅关闭靠广播 + 宽限期。
 - L4 到此结束，接下来把这些机制投进 [工程实战](/projects/)。
 
+<Callout type="idea" title="换阶段了：下一讲会明显变简单" text="[第 39 讲 猜数字游戏](/projects/guess-number.md) 只有 1 星，只用 L2 语法。这不是把知识丢掉，而是 L5 要先把注意力从「理解运行时机制」换回「交付一个能跑的东西」：第一次加依赖、第一次读 stdin、第一次在用户输错时让程序恢复而不是崩溃。L5 会在 28 讲里从 1 星重新爬回 5 星，把 L3/L4 的机制逐个投进真实项目（异步会在 [第 47 讲 KV 第 3 步](/projects/kv/3-async.md) 落地）。如果这一讲读得吃力，先往下走，别卡在这里。" />
+
 <CheckList id="async-io-check" title="学完本节，你应该能…" :items='["画出 Reactor / Waker / executor 的关系", "写出异步的长度前缀帧读写", "说出 Stream 与 Iterator 的对应关系", "用 select! 处理超时与关停", "解释 cancellation safety 为什么重要"]' />
+
+
+**L4 出口自查**：能判断一个类型能否跨线程、能用 `Arc` + `Mutex` 或 channel 写出并发程序、能说清 Future 为什么惰性以及同步 IO 为什么会卡死 tokio，就达标了。第 36–38 讲第一次读不完不影响进 L5，异步会在 [第 47 讲 KV 第 3 步](/projects/kv/3-async.md) 真正落地。见 [六阶段出口标准](/guide/curriculum.md)。
 
 [上一讲：async/await、Waker 与 Pin →](/concurrency/async.md) · [进入阶段五：工程实战 →](/projects/)

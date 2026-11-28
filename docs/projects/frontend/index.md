@@ -3,7 +3,7 @@ title: Rust × 前端与桌面 · 场景总览
 description: 五条 Rust 落地前端的路径（WASM、Rust SPA、Tauri、Node 插件、全栈类型共享）与宿主边界选型指南。
 ---
 
-<StageHeader stage="L5 · 前端专题总览" level="★★☆☆☆" time="12 分钟" goal="知道自己该走五条路径中的哪一条" prereq="L3 全部 + 基础前端概念" />
+<StageHeader stage="L5 · 前端专题总览" level="★★☆☆☆" time="约 12 分钟" goal="知道自己该走五条路径中的哪一条" prereq="L3 全部 + 基础前端概念" />
 
 # Rust × 前端与桌面 · 场景总览
 
@@ -26,6 +26,8 @@ Rust 不只是服务端语言。今天前端工程里到处是 Rust 的影子：
 
 <Callout type="idea" title="一句话记住这类场景" text="服务端 Rust 关心「数据怎么流动」，前端 / 桌面 Rust 还要多关心一层「数据怎么跨过宿主边界」。后者才是这类项目的真正难点。" />
 
+<Callout type="note" title="从这里开始，难度会重新起步" text="[第 57 讲](/projects/production.md) 是 A–F 类的 5 星收尾，而 [第 58 讲 WASM 工具链](/projects/frontend/wasm.md) 只有 3 星。这不是降级，是**换了宿主**：浏览器 / Node / WebView 有自己的内存模型与工具链，前面的服务端经验没法直接照搬，所以必须先花一讲把工具链跑通，再谈业务。G 类内部会沿 58 → 62 讲从 3 星爬回 5 星。建议先把第 58 讲的 `wasm-pack` 示例完整跑通一次，再决定后面走哪条路径。" />
+
 ## 五条路径对比
 
 | 路径 | 产物 | 宿主 | 最适合 | 不适合 | 代表工具 |
@@ -44,7 +46,7 @@ WASM 这条路径由两讲组成：先搭工具链（第 58 讲），再做完�
 
 | 项目 | 你会做出什么 | 难度 |
 | --- | --- | --- |
-| [第 58 讲 WASM 工具链](/projects/frontend/wasm.md) · [第 59 讲 实战加速](/projects/frontend/wasm-practice.md) | 搭好工具链，再做一个 Rust 写的图像灰度滤镜给 JS 调用，附量化对比 | ★★★★☆ |
+| [第 58 讲 WASM 工具链](/projects/frontend/wasm.md) · [第 59 讲 实战加速](/projects/frontend/wasm-practice.md) | 搭好工具链，再做一个 Rust 写的图像灰度滤镜给 JS 调用，附量化对比 | ★★★ → ★★★★ |
 | [第 60 讲 Leptos 写前端 SPA](/projects/frontend/leptos.md) | 纯 Rust 的待办应用，理解 signal 与组件 | ★★★★☆ |
 | [第 61 讲 Tauri 桌面应用](/projects/frontend/tauri.md) | Rust 命令 + WebView 的本地笔记工具 | ★★★★☆ |
 | [第 62 讲 Node 原生插件](/projects/frontend/node-addon.md) | 给 Node 写的哈希模块，理解 SWC 一类工具链 | ★★★★★ |
@@ -54,12 +56,12 @@ WASM 这条路径由两讲组成：先搭工具链（第 58 讲），再做完�
 
 ## 常见误区
 
-<Callout type="warn" title="三个常见误判" text="1. 「Rust 一定比 JS 快」—— 跨边界调用很便宜是假的：小函数高频调用时，序列化/拷贝成本会盖过计算收益，应该批量传数据。2. 「WASM 能操作 DOM」—— 不能直接操作，要通过 web-sys / js-sys 调 JS API，每次都有边界开销。3. 「Tauri 就是套壳浏览器」—— 它复用系统 WebView，所以体积远小于 Electron，但不同系统的渲染差异需要测试。" />
+<Callout type="warn" title="三个常见误判" text="1. 「Rust 一定比 JS 快」—— 跨边界调用并不便宜：小函数高频调用时，序列化 / 拷贝成本会盖过计算收益，应该批量传数据。2. 「WASM 能操作 DOM」—— 不能直接操作，要通过 web-sys / js-sys 调 JS API，每次都有边界开销。3. 「Tauri 就是套壳浏览器」—— 它复用系统 WebView，所以体积远小于 Electron，但不同系统的渲染差异需要测试。" />
 
 <Quiz no="A-1" q="项目要给一个 React 应用里的图像批处理加速，且代码也可能在 Node 端复用，最合适的路径是？" :options='["napi-rs 原生插件", "WASM 计算模块", "Tauri 桌面应用", "直接用 PyO3"]' answer="1" explain="要同时覆盖浏览器与 Node，且是 CPU 密集的批量计算，WASM 是标准选择；napi-rs 不能进浏览器。" />
 
 <Quiz no="A-2" q="下面哪些属于「宿主边界」带来的额外成本？" :options='["JS 与 Rust 之间拷贝大数组", "把 Rust 的 Result 映射成 JS 异常或返回值", "把 tokio Future 桥接成 JS Promise", "Rust 编译器检查所有权"]' answer="0,1,2" multi="true" explain="所有权检查是编译期的事，跟宿主无关；前三项都是跨边界才出现的问题。" />
 
-<CheckList id="frontend-intro" title="开始之前" :items='["我能说出五条路径各自的宿主与产物", "我理解四条宿主边界问题", "我知道 WASM 与 Node 原生插件怎么选", "我装好了 Node.js（后续项目需要）"]' />
+<CheckList id="frontend-intro" title="开始之前" :items='["我能说出五条路径各自的宿主与产物", "能说出四条宿主边界问题各是什么", "能各举一个适合 WASM 与适合 Node 原生插件的场景", "我装好了 Node.js（后续项目需要）"]' />
 
 [从第 58 讲开始：WASM 工具链 →](/projects/frontend/wasm.md)

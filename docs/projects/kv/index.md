@@ -11,7 +11,7 @@ description: 用一个项目从内存版走到生产级服务，串起 trait、�
 
 ## 最终形态
 
-一个支持 `GET / SET / DELETE / PUBLISH / SUBSCRIBE` 的内存 KV 服务：客户端通过 TLS 连接、用 protobuf 编解码、服务端基于 tokio 异步处理、支持多路复用与发布订阅，带配置、集成测试、压测、指标和 CI/CD。
+一个支持 `GET / SET / DELETE / PUBLISH / SUBSCRIBE` 的内存 KV 服务：客户端通过 TLS 连接、用长度前缀帧通信、服务端基于 tokio 异步处理、支持多路复用与发布订阅，带配置、集成测试、压测、指标和 CI/CD。编解码在教程里用占位函数演示流程，protobuf 生成与 `prost` 封装属于进阶扩展（见第 2 步说明）。
 
 <ConceptDiagram type="pipeline" title="协议层 → 服务层 → 存储层，三层各自用 trait 解耦" />
 
@@ -19,7 +19,7 @@ description: 用一个项目从内存版走到生产级服务，串起 trait、�
 
 | 步 | 主题 | 新增能力 | 主要用到的知识 |
 | --- | --- | --- | --- |
-| [第 1 步](/projects/kv/1-memory.md) | 内存版与 trait 抽象 | 命令模型、`Storage` / `CommandService` | L3 enum / trait / 测试 |
+| [第 1 步](/projects/kv/1-memory.md) | 内存版与 trait 抽象 | 命令模型、`Storage` trait 与 `Service` | L3 enum / trait / 测试 |
 | [第 2 步](/projects/kv/2-network.md) | 网络与协议帧 | TCP、Frame 编解码、client/server 双二进制 | L3 trait + L4 异步任务 |
 | [第 3 步](/projects/kv/3-async.md) | TLS 与异步 | x509 证书、tokio、Stream / Sink | L4 异步 + Stream / Sink |
 | [第 4 步](/projects/kv/4-refactor.md) | 重构与 Pub/Sub | yamux 多路复用、事件通知、大重构 | trait object / channel |
@@ -52,7 +52,7 @@ kv/
 
 ## 三条贯穿始终的设计原则
 
-1. **面向 trait 编程**：`Storage` 让内存表、Sled 持久化、测试 mock 可以互换；`CommandService` 让每条命令独立实现、独立测试。
+1. **面向 trait 编程**：`Storage` 让内存表、Sled 持久化、测试 mock 可以互换；`Service` 只依赖这个 trait，换存储时一行都不用改。
 2. **先让类型正确，再让代码跑通**：大量错误在编译期就被挡住，这是能放心做「大重构」的前提。
 3. **每一步都留测试**：网络层、TLS、Pub/Sub 加上去之后，第 1 步的单元测试仍然必须全绿 —— 这就是回归保护。
 

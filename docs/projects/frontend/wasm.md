@@ -3,13 +3,15 @@ title: 第 58 讲 · WASM 工具链：wasm-bindgen 与 wasm-pack
 description: 把 Rust 编译到浏览器所需的整条工具链讲透：target、wasm-bindgen 胶水、wasm-pack 四种 target、类型映射与调试测试。
 ---
 
-<StageHeader stage="L5 · 第 58 讲" level="★★★☆☆" time="45 分钟" goal="能独立搭起 WASM 工具链、选对 target 并说清各工具分工" prereq="L3 全部 + 基础 JS / Node" />
+<StageHeader stage="L5 · 第 58 讲" level="★★★☆☆" time="约 45 分钟" goal="能独立搭起 WASM 工具链、选对 target 并说清各工具分工" prereq="L3 全部 + 基础 JS / Node" />
 
 # 第 58 讲 · WASM 工具链：`wasm-bindgen` 与 `wasm-pack`
 
 想让 Rust 代码跑在浏览器里，光有 `rustc` 不够 —— 编译产物只认整数和一段线性内存，而 JS 世界里有字符串、数组、对象和 Promise。这一讲专门讲**中间那层工具链**：谁负责编译、谁负责翻译、谁负责打包。下一讲 [第 59 讲](/projects/frontend/wasm-practice.md) 再用它做完整的图像加速实战。
 
 <Callout type="idea" title="先记住一句话" text="rustc 只负责编译成 .wasm；wasm-bindgen 负责生成 JS 胶水代码、把 JS 值搬进搬出线性内存；wasm-pack 把这两步串起来并补齐 npm 包元数据。" />
+
+<Callout type="note" title="这是 G 类的第一讲，只要求「跑通」" text="上一讲 [第 57 讲](/projects/production.md) 是 5 星的架构收尾，本讲降到 3 星，是因为换到了浏览器这个新宿主：先装工具链、编译出一个能被调用的 .wasm、看一眼产物结构就够了，不要求理解 WASM 内部细节。第 59 讲才会用它做真实计算，第 62 讲再回到 5 星的 Node 原生插件。如果 `wasm-pack` 装不上，先看本讲末尾的常见坑，别在这一讲硬扛 —— 它不该卡住你一整天。" />
 
 ## 你会练到什么
 
@@ -40,6 +42,10 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 wasm-bindgen = "0.2"
 js-sys = "0.3"
+console_error_panic_hook = "0.1"   # 下面 set_once() 用到
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3"         # wasm-pack test 用到
 
 [profile.release]
 opt-level = "s"     # 体积优先；CPU 密集场景可用 3
@@ -141,7 +147,7 @@ python3 -m http.server 8080     # 打开 index.html
 
 ```bash
 cargo test                              # 纯 Rust 计算逻辑照常单测
-wasm-pack test --headless --firefox     # 在真实浏览器里跑 wasm-bindgen-test
+wasm-pack test --headless --firefox     # 需先装 geckodriver，并在 Cargo.toml 的 dev-dependencies 里加 wasm-bindgen-test
 ```
 
 ```rust
@@ -156,7 +162,7 @@ pub fn init_panic_hook() {
 
 <Predict no="58-4" q="没有调用 `await init()` 就直接调用导出的函数，会怎样？" :options='["正常执行", "报错：WASM 尚未实例化", "自动同步初始化", "返回 undefined 但不报错"]' answer="1" explain="web target 的胶水代码必须先异步实例化 .wasm；顶层 await 或放在 async 初始化流程里。" />
 
-<Exercise title="搭起最小闭环" task="按本讲的结构建一个 crate：Cargo.toml 里配置 cdylib + rlib 和 wasm-bindgen 依赖，src/lib.rs 里用 #[wasm_bindgen] 导出一个 add(a: i32, b: i32) -> i32，再用 wasm-pack build --target web --release 产出 pkg/。写出关键命令即可。" hints='["crate-type 需要 cdylib 与 rlib", "别忘了 rustup target add", "构建命令带 --target web"]' solution="rustup target add wasm32-unknown-unknown\ncargo install wasm-pack\nwasm-pack build --target web --release\n\n# src/lib.rs\nuse wasm_bindgen::prelude::*;\n#[wasm_bindgen]\npub fn add(a: i32, b: i32) -&gt; i32 { a + b }" explain="先跑通一个整数函数，确认链路通了，再写复杂参数和图像逻辑。" />
+<Exercise title="搭起最小闭环" task="按本讲的结构建一个 crate：Cargo.toml 里配置 cdylib + rlib 和 wasm-bindgen 依赖，src/lib.rs 里用 #[wasm_bindgen] 导出一个 add(a: i32, b: i32) -&gt; i32，再用 wasm-pack build --target web --release 产出 pkg/。写出关键命令即可。" hints='["crate-type 需要 cdylib 与 rlib", "别忘了 rustup target add", "构建命令带 --target web"]' solution="rustup target add wasm32-unknown-unknown\ncargo install wasm-pack\nwasm-pack build --target web --release\n\n# src/lib.rs\nuse wasm_bindgen::prelude::*;\n#[wasm_bindgen]\npub fn add(a: i32, b: i32) -&gt; i32 { a + b }" explain="先跑通一个整数函数，确认链路通了，再写复杂参数和图像逻辑。" />
 
 ## 常见坑
 
@@ -182,6 +188,6 @@ pub fn init_panic_hook() {
 - 字符串与数组要搬进线性内存，**拷贝成本**是下一讲性能分析的核心。
 - 开发期装 panic hook，用 `cargo test` 与 `wasm-bindgen-test` 分两层测试。
 
-<CheckList id="wasm-toolchain-check" title="学完本讲，你应该能…" :items='["说清 rustc / wasm-bindgen / wasm-pack / wasm-opt 各管什么", "写出可用的 Cargo.toml 并解释 cdylib 的作用", "按使用场景选出 web / bundler / nodejs / no-modules", "看懂 JS ↔ Rust 类型映射表", "成功产出 pkg/ 并知道里面四个文件是什么", "给开发期接上 panic hook 与测试"]' />
+<CheckList id="wasm-toolchain-check" title="学完本讲，你应该能…" :items='["说清 rustc / wasm-bindgen / wasm-pack / wasm-opt 各管什么", "写出可用的 Cargo.toml 并解释 cdylib 的作用", "按使用场景选出 web / bundler / nodejs / no-modules", "看懂 JS ↔ Rust 类型映射表", "成功产出 pkg/ 并知道里面四个文件是什么", "给开发期接上 panic hook 与测试", "跑通信号：浏览器控制台能看到 Rust 导出函数的返回值，且 .wasm 产物已生成"]' />
 
 [按讲次顺序：第 57 讲 软件架构 →](/projects/production.md) · [按前端专题线：场景总览 →](/projects/frontend/) · [下一讲：第 59 讲 实战：Rust 计算模块加速前端 →](/projects/frontend/wasm-practice.md)

@@ -3,7 +3,7 @@ title: 第 02 讲 · 装好你的 Rust 环境
 description: 安装 rustup、cargo、编辑器插件，并验证环境可用；不会装也能先用在线 Playground。
 ---
 
-<StageHeader stage="L0 · 第 02 讲" level="★☆☆☆☆" time="15 分钟" goal="本地能编译并运行 Rust" prereq="无" />
+<StageHeader stage="L0 · 第 02 讲" level="★☆☆☆☆" time="约 25 分钟" goal="本地能编译并运行 Rust" prereq="无" />
 
 # 第 02 讲 · 装好你的 Rust 环境
 
@@ -26,6 +26,7 @@ description: 安装 rustup、cargo、编辑器插件，并验证环境可用；�
 ```bash
 # macOS / Linux
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"   # 让当前终端立刻生效（重开终端也行）
 
 # 验证
 rustc --version
@@ -44,10 +45,11 @@ cargo run
 ```text
 hello/
 ├── Cargo.toml        # 项目配置：名字、版本、依赖
-├── Cargo.lock        # 依赖的精确版本（自动生成，别手改）
 └── src/
     └── main.rs       # 程序入口
 ```
+
+现在去终端 `ls hello` 只会看到上面这两项，别以为装漏了：`Cargo.lock`（锁定依赖的精确版本）和 `target/`（编译产物）都要等第一次 `cargo build` / `cargo run` 之后才会出现，而且都不用手改。
 
 `Cargo.toml` 长这样，现在只需要看得懂「依赖写在 `[dependencies]` 下面」：
 

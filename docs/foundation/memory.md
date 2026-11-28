@@ -3,7 +3,7 @@ title: 第 05 讲 · 栈与堆：数据住在哪
 description: 用最直观的方式讲清栈、堆、指针，以及为什么 String 和 i32 的行为不一样。
 ---
 
-<StageHeader stage="L1 · 第 05 讲" level="★★☆☆☆" time="14 分钟" goal="能画出值在栈和堆上的布局" prereq="L0" />
+<StageHeader stage="L1 · 第 05 讲" level="★★☆☆☆" time="约 35 分钟" goal="能画出值在栈和堆上的布局" prereq="L0" />
 
 # 第 05 讲 · 栈与堆：数据住在哪
 
@@ -45,7 +45,7 @@ fn main() {
 
 变量 `s` 在栈上其实只占三个机器字：**指向堆的指针、长度、容量**。真正那 5 个字节 `h e l l o` 在堆上。这个「栈上的小结构 + 堆上的大数据」的组合，是理解 Rust 所有权的钥匙。
 
-<Compare title="同一个赋值，两种完全不同的代价" :panels='[{"label":"整数：整体复制很便宜","code":"let x = 42;\nlet y = x;  // 复制 8 字节\nprintln!(\"{} {}\", x, y); // 两者都能用","note":"栈上按位复制，x 依然有效"},{"label":"字符串：堆数据只有一份","code":"let a = String::from(\"hi\");\nlet b = a;  // 只搬走栈上的指针\n// println!(\"{}\", a); // a 已失效","note":"如果也复制指针，就会有 twice free 的风险"}]' note="Rust 的选择：对有堆资源的类型，赋值时把「所有权」移交出去，旧变量立刻作废。" />
+<Compare title="同一个赋值，两种完全不同的代价" :panels='[{"label":"整数：整体复制很便宜","code":"let x = 42;\nlet y = x;  // 复制 4 字节\nprintln!(\"{} {}\", x, y); // 两者都能用","note":"栈上按位复制，x 依然有效"},{"label":"字符串：堆数据只有一份","code":"let a = String::from(\"hi\");\nlet b = a;  // 只搬走栈上的指针\n// println!(\"{}\", a); // a 已失效","note":"如果也复制指针，就会有 double free（重复释放）的风险"}]' note="Rust 的选择：对有堆资源的类型，赋值时把「所有权」移交出去，旧变量立刻作废。" />
 
 ## 为什么不能简单「复制指针」？
 
@@ -61,7 +61,7 @@ fn main() {
 
 <Callout type="tip" title="现在先记住结论就好" text="具体的规则会在 L3 详细展开。此刻只要记住：固定大小、全在栈上的值可以随便复制；带堆资源的值不能随便复制，所以 Rust 用「移动」来处理它的赋值。" />
 
-<Predict no="05-1" q="下面这段代码会发生什么？" :options='["打印 42 42", "打印 42 然后报错", "编译不通过，提示 borrow of moved value", "编译不通过，提示类型不匹配"]' answer="0" output="42 42" explain="i32 实现了 Copy，赋值是按位复制，x 和 y 都是独立的 5（这里是 42），两者都有效。" />
+<Predict no="05-1" q="下面这段代码会发生什么？" :options='["打印 42 42", "打印 42 然后报错", "编译不通过，提示 borrow of moved value", "编译不通过，提示类型不匹配"]' answer="0" output="42 42" explain="i32 实现了 Copy，赋值是按位复制，x 和 y 都是独立的 42，两者都有效。" />
 
 ```rust
 fn main() {

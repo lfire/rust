@@ -3,7 +3,7 @@ title: 第 66 讲 · 嵌入式与图形
 description: 从 no_std 裸机固件到 wgpu / Bevy 图形程序，理解资源受限与特殊硬件两类宿主。
 ---
 
-<StageHeader stage="L5 · 第 66 讲" level="★★★★★" time="70 分钟" goal="知道 no_std 与 GPU 编程各要解决什么" prereq="L3 全部 + L4 基础" />
+<StageHeader stage="L5 · 第 66 讲" level="★★★★★" time="约 70 分钟" goal="知道 no_std 与 GPU 编程各要解决什么" prereq="L3 全部 + L4 基础" />
 
 # 第 66 讲 · 嵌入式与图形
 
@@ -91,13 +91,14 @@ wgpu = "22"
 winit = "0.29"
 pollster = "0.3"        # 示例里阻塞等待异步初始化
 bytemuck = { version = "1", features = ["derive"] }
+bevy = "0.14"          # 本节 Bevy ECS 示例需要单独加
 ```
 
 ```rust
 // 最小清屏程序骨架：拿到 device / queue / surface 后逐帧提交命令
 async fn run(window: &winit::window::Window) {
     let instance = wgpu::Instance::default();
-    let surface = unsafe { instance.create_surface(window) }.unwrap();
+    let surface = instance.create_surface(window).unwrap();   // wgpu 22 起是安全函数，返回 Result
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -107,7 +108,7 @@ async fn run(window: &winit::window::Window) {
         .await
         .unwrap();
     let (device, queue) = adapter
-        .request_device(&wgpu::DeviceDescriptor::default(), None)
+        .request_device(&wgpu::DeviceDescriptor::default())   // wgpu 22 起不再有第二个 trace_path 参数
         .await
         .unwrap();
 
@@ -177,7 +178,7 @@ fn main() {
 
 <Quiz no="66-2" q="wgpu 里 `queue.submit(...)` 之后就立刻拿到像素结果了吗？" :options='["是，同步执行", "不是，命令提交给 GPU 队列异步执行，帧呈现由 present 触发", "取决于是否用了 unsafe", "只有 Bevy 才异步"]' answer="1" explain="CPU 负责编码命令，GPU 在队列里执行；需要读回结果时要显式 map buffer 并等待。" />
 
-<Exercise title="给嵌入式骨架加一个计数器" task="在 no_std 的 loop 里维护一个 `u32` 计数器，每翻转一次 LED 加一，并说明：为什么这里不能用 `Vec` 记录历史？如果要记录最近 16 次计数，怎么写才不依赖堆？" hints='["固定大小数组 [u32; 16] 放在 static mut 或局部变量里", "static mut 访问需要 unsafe，更推荐用局部可变状态 + 原子类型", "环形缓冲区用索引取模实现"]' solution="let mut ring = [0u32; 16];\nlet mut idx = 0usize;\nloop {\n    ring[idx] = counter;\n    idx = (idx + 1) % ring.len();\n    counter = counter.wrapping_add(1);\n    // led.toggle();\n}" explain="固定容量数组 + 环形索引，是 no_std 下替代动态容器的标准做法：内存占用编译期确定。" />
+<Exercise title="给嵌入式骨架加一个计数器" task="在 no_std 的 loop 里维护一个 `u32` 计数器，每翻转一次 LED 加一，并说明：为什么这里不能用 `Vec` 记录历史？如果要记录最近 16 次计数，怎么写才不依赖堆？" hints='["固定大小数组 [u32; 16] 放在 static mut 或局部变量里", "static mut 访问需要 unsafe，更推荐用局部可变状态 + 原子类型", "环形缓冲区用索引取模实现"]' solution="let mut counter = 0u32;\nlet mut ring = [0u32; 16];\nlet mut idx = 0usize;\nloop {\n    ring[idx] = counter;\n    idx = (idx + 1) % ring.len();\n    counter = counter.wrapping_add(1);\n    // led.toggle();\n}" explain="固定容量数组 + 环形索引，是 no_std 下替代动态容器的标准做法：内存占用编译期确定。" />
 
 ### Bevy 的 ECS：把游戏状态铺平
 
@@ -211,7 +212,7 @@ fn snake_movement(mut heads: Query<(&SnakeHead, &mut Transform)>) {
 | no_std | 链接报错缺 `panic_handler` | 引入 `panic-halt` / `panic-probe`，或自己实现 |
 | no_std | 用了 `format!` 就编译失败 | 用 `core::fmt::Write` + 固定缓冲，或 `heapless::String` |
 | no_std | 程序跑飞无输出 | 配好 memory.x / link.x、时钟与调试探针，先点灯再写逻辑 |
-| wgpu | `create_surface` 需要 unsafe | 窗口句柄生命周期必须由调用方保证，封装在安全的抽象里 |
+| wgpu | `create_surface` 的返回值要处理 | wgpu 22 起不再是 unsafe，但返回 Result，要 unwrap 或 `?` |
 | wgpu | 验证层报 buffer 用途不匹配 | 检查 `BufferUsages` / `TextureUsages` 与 bind group 声明是否一致 |
 | Bevy | 系统顺序导致一帧看不到对象 | 用 `Startup` 生成资源，或显式声明系统调度顺序 |
 
@@ -223,7 +224,7 @@ fn snake_movement(mut heads: Query<(&SnakeHead, &mut Transform)>) {
 - 用 Bevy ECS 做一个简单的粒子系统，体会组件 / 资源 / 系统与 Rust trait 的关系。
 - 把 wgpu 渲染结果编译到 WASM，在浏览器里跑（串起 [第 58 讲 WASM 工具链](/projects/frontend/wasm.md)）。
 
-<CheckList id="embedded-check" title="验收清单" :items='["能说出 no_std 下 std 的哪些能力不可用", "理解外设单例与所有权的关系", "知道交叉编译目标三元组怎么选", "能画出 wgpu 的 device / queue / pipeline 关系", "知道 Bevy 的 ECS 与 system 大致职责"]' />
+<CheckList id="embedded-check" title="验收清单" :items='["能说出 no_std 下 std 的哪些能力不可用", "能说清为什么外设只能有一个所有者", "知道交叉编译目标三元组怎么选", "能画出 wgpu 的 device / queue / pipeline 关系", "知道 Bevy 的 ECS 与 system 大致职责"]' />
 
 ## 恭喜，你走完了整套教程 🎉
 
@@ -245,6 +246,22 @@ fn snake_movement(mut heads: Query<(&SnakeHead, &mut Transform)>) {
 - 挑一个 [工程场景](/projects/) 改成你自己的需求，按 [第 57 讲给出的进阶路线](/projects/production.md) 做一次完整交付。
 - 阅读 [关于本站与内容来源](/about/)，了解这套教程和原始教材的关系。
 
-<CheckList id="final-check" title="最终验收" :items='["我能说清所有权、借用与生命周期三条规则", "我能用 trait 与泛型做抽象，知道何时该用 dyn Trait", "我能用 Result 与 ? 组织错误，而不是到处 unwrap", "我知道并发与异步各自解决什么问题", "我能说出四种宿主各自的约束与对应工程场景", "我准备开始做自己的项目了"]' />
+## 通关验收：不看答案，你能做到几条
 
-[回到场景地图复盘 →](/projects/) · [回顾第 57 讲 通用工程能力 →](/projects/production.md) · [回到 66 讲完整目录 →](/guide/curriculum.md)
+先说清楚「通关」的含义：**不是读完 66 讲，也不是能背下语法，而是拿到一个没见过的 Rust 需求，能独立判断怎么做、把它跑起来、并在出问题时知道往哪查。** 下面 13 条按这个口径设计，都是可以当场自测的行为 —— 合上页面、不看参考实现，能做到的才勾。
+
+<CheckList id="final-check" title="最终验收 · 从零基础到能独立交付" :items='["能不看提示写出一个带 struct / enum / match 的小模型，并说清每个值归谁所有", "能独立读懂并修好 E0382 / E0502 / E0597 / E0106，而不是靠改到能编译为止", "能用 Result 与 ? 组织错误，并说清库用 thiserror、应用用 anyhow 的理由", "能用 trait 与泛型写出可复用代码，并说清静态分发与 dyn Trait 的取舍", "能判断一个类型能否跨线程，说清 Send 与 Sync 各自约束什么", "能按场景在 Arc + Mutex 与 channel 之间选型，并解释为什么", "能说清 Future 为什么惰性、Waker 做什么，以及同步 IO 为什么会拖垮 tokio", "拿到一个需求能自己选场景与 crate，搭出可编译、可测试的项目骨架", "能给项目补上错误链、结构化日志、集成测试与 CI，并写出一份 ADR 说清取舍", "能说清四种宿主各自给了 Rust 什么、又拿走了什么", "遇到性能问题能按「测量 → 定位热点 → 只改一处 → 复测」走一遍，而不是凭感觉优化", "看到 unsafe 能说出它多出的五种能力，以及 SAFETY 注释必须证明什么", "跑通信号：交叉编译产出目标固件，或 wgpu 示例能渲染出画面"]' />
+
+<Callout type="idea" title="勾不满不等于没通关" text="能准确说出「我卡在第 7 条，异步运行时那块没吃透」，本身就是高级工程师最常用的一项能力 —— 定位缺口。按下面的表回到对应讲次补一遍，比重复刷整套教程有效得多。这 13 条也是 [六阶段出口标准](/guide/curriculum.md) 合起来的终点。" />
+
+| 卡在哪几条 | 回到 | 重点补什么 |
+| --- | --- | --- |
+| 1–2 | [第 16–22 讲](/core/ownership.md) | 用所有权实验台逐语句看移动；把四类借用报错各亲手修一次 |
+| 3–4 | [第 27–29 讲](/core/error-handling.md) | 给一个小项目换掉所有 unwrap；写一次泛型 + trait bound |
+| 5–7 | [第 31–38 讲](/concurrency/send-sync.md) | 判断类型能否跨线程；手写一个最小 executor |
+| 8–10 | [第 42–57 讲](/projects/todo-cli.md) | 完整交付一个项目并写 ADR；对照四种宿主各说一个约束 |
+| 11–12 | [第 53 讲](/projects/ffi.md) · [第 56–57 讲](/projects/kv/5-production.md) | 性能四步法、unsafe 契约与 SAFETY 注释 |
+
+<Callout type="tip" title="验收之后再走一步" text="做完 [综合自测](/practice/) 定位薄弱点，然后挑一个 [工程场景](/projects/) 改成你自己的需求、完整交付一次。教程能给你的是地图与判断标准，真正把能力固定下来的，是那个没有参考答案的项目。" />
+
+[上一讲：第 65 讲 →](/projects/edge.md) · [回到场景地图复盘 →](/projects/) · [回顾第 57 讲 通用工程能力 →](/projects/production.md) · [回到 66 讲完整目录 →](/guide/curriculum.md)

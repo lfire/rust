@@ -3,7 +3,7 @@ title: 第 03 讲 · 第一行 Rust 代码
 description: 逐行拆解 fn main、println! 与分号，理解「编译」与「运行」到底发生了什么。
 ---
 
-<StageHeader stage="L0 · 第 03 讲" level="★☆☆☆☆" time="18 分钟" goal="能逐行解释 Hello World 并自己改出输出" prereq="装好环境" />
+<StageHeader stage="L0 · 第 03 讲" level="★☆☆☆☆" time="约 40 分钟" goal="能逐行解释 Hello World 并自己改出输出" prereq="装好环境" />
 
 # 第 03 讲 · 第一行 Rust 代码
 
@@ -15,7 +15,7 @@ fn main() {
 }
 ```
 
-运行它：
+把第 02 讲 `cargo new hello` 生成的 `src/main.rs` 内容换成上面三行，然后在项目目录里运行：
 
 ```bash
 $ cargo run
@@ -103,8 +103,11 @@ fn main() {
 
 ## 小结
 
-<CheckList id="hello-check" title="学完本节，你应该能…" :items='["逐行解释 fn main() 的作用", "说清楚 println! 里的 ! 是什么", "理解编译和运行是两步", "用 {} 占位符打印变量", "自己写出并运行一个带变量的程序"]' />
+<CheckList id="hello-check" title="学完本节，你应该能…" :items='["逐行解释 fn main() 的作用", "说清楚 println! 里的 ! 是什么", "能说清编译和运行是两步、各自产出什么", "用 {} 占位符打印变量", "自己写出并运行一个带变量的程序"]' />
 
 你已经能让电脑听你的话了。接下来先别急着学更多语法 —— 下一阶段我们补一块最容易被跳过、却决定你能不能读懂 Rust 的地基：**数据到底放在哪里**。
 
-[进入 L1 · 编程地基 →](/foundation/index.md)
+
+**L0 出口自查**：现在应该能自己 `cargo new` 一个项目、跑通并改掉打印内容，也能说清 `cargo check` 与 `cargo run` 的区别。对照 [六阶段出口标准](/guide/curriculum.md) 勾一次，再进 L1。
+
+[上一讲：第 02 讲 →](/guide/setup.md) · [进入 L1 · 编程地基 →](/foundation/index.md)

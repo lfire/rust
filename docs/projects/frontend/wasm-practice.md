@@ -3,7 +3,7 @@ title: 第 59 讲 · 实战：Rust 计算模块加速前端
 description: 用 wasm-bindgen 把 Rust 图像滤镜编译成 WASM 给 JS 调用，讲透线性内存、两次拷贝与真实性能对比。
 ---
 
-<StageHeader stage="L5 · 第 59 讲" level="★★★★☆" time="55 分钟" goal="做出能被 JS 调用的 Rust 计算模块，并说清跨边界成本" prereq="第 58 讲 WASM 工具链" />
+<StageHeader stage="L5 · 第 59 讲" level="★★★★☆" time="约 55 分钟" goal="做出能被 JS 调用的 Rust 计算模块，并说清跨边界成本" prereq="第 58 讲 WASM 工具链" />
 
 # 第 59 讲 · 实战：Rust 计算模块加速前端
 
@@ -92,13 +92,13 @@ const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
 const gray = grayscale(img.data, 20);
 console.log('平均亮度', mean_luma(img.data));
 
-// gray 是 WASM 线性内存上的视图；要交还给 Canvas 需再拷一次
+// gray 是拷回 JS 堆的新 Uint8Array；img.data.set(gray) 还要再拷一次
 img.data.set(gray);
 ctx.putImageData(img, 0, 0);
 </script>
 ```
 
-<Callout type="warn" title="两次拷贝，别假装它们不存在" text="`img.data → WASM` 一次、`WASM → img.data.set()` 一次。对 4000×3000 的 RGBA 图是 36MB × 2。如果调用很频繁，应该：1. 把数据常驻 WASM 侧（导出一个持有 Vec 的 struct）；2. 用 `wasm_bindgen` 的内存视图直接写回，而不是返回新数组；3. 把多次操作合并成一次调用。" />
+<Callout type="warn" title="两次拷贝，别假装它们不存在" text="`img.data → WASM` 一次、`WASM → img.data.set()` 一次。对 4000×3000 的 RGBA 图是约 48MB × 2（4000×3000×4 字节）。如果调用很频繁，应该：1. 把数据常驻 WASM 侧（导出一个持有 Vec 的 struct）；2. 用 `wasm_bindgen` 的内存视图直接写回，而不是返回新数组；3. 把多次操作合并成一次调用。" />
 
 <ConceptDiagram type="pipeline" title="JS 堆 → WASM 线性内存 → 计算 → 拷回 JS 堆"
   labels="JS 堆::Uint8Array|WASM 线性内存::一次拷贝|Rust 计算::灰度 / 亮度|拷回 JS::第二次拷贝"
@@ -128,7 +128,7 @@ python3 -m http.server 8080     # 打开 index.html
 
 <Quiz no="59-3" q="`mean_luma` 为什么比 `grayscale` 便宜得多？" :options='["因为它用了更快的算法", "因为它只回传一个 u8，没有大数组回传", "因为它跳过了长度校验", "因为它跑在 GPU 上"]' answer="1" explain="进方向仍有一次拷贝，但回方向只有一个标量；大数组往返才是主要成本。" />
 
-<Exercise title="加一个反色滤镜" task="导出 `invert(raw: &[u8])`，把 RGB 三通道各自取 255 - v，alpha 保留；并写一个 `#[cfg(test)]` 单元测试验证单个像素的结果。" hints='["仍按 chunks_exact(4) 遍历", "单元测试可以直接测私有 helper 函数，把计算逻辑抽成 fn 更好测", "非法长度同样返回 Err(JsValue)"]' solution="#[wasm_bindgen]\npub fn invert(raw: &[u8]) -&gt; Result&lt;Uint8Array, JsValue&gt; {\n    if raw.len() % 4 != 0 { return Err(JsValue::from_str(&quot;bad length&quot;)); }\n    let mut out = Vec::with_capacity(raw.len());\n    for px in raw.chunks_exact(4) {\n        out.push(255 - px[0]);\n        out.push(255 - px[1]);\n        out.push(255 - px[2]);\n        out.push(px[3]);\n    }\n    Ok(Uint8Array::from(&amp;out[..]))\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn inverts_one_pixel() {\n        let px = [10, 20, 30, 255];\n        assert_eq!(255 - px[0], 245);\n    }\n}" explain="把「纯计算」与「边界转换」分开，既能单测，也方便以后复用到非 WASM 目标。" />
+<Exercise title="加一个反色滤镜" task="导出 `invert(raw: &[u8])`，把 RGB 三通道各自取 255 - v，alpha 保留；并写一个 `#[cfg(test)]` 单元测试验证单个像素的结果。" hints='["仍按 chunks_exact(4) 遍历", "单元测试可以直接测私有 helper 函数，把计算逻辑抽成 fn 更好测", "非法长度同样返回 Err(JsValue)"]' solution="fn invert_pixel(px: &amp;[u8]) -&gt; [u8; 4] {\n    [255 - px[0], 255 - px[1], 255 - px[2], px[3]]\n}\n\n#[wasm_bindgen]\npub fn invert(raw: &amp;[u8]) -&gt; Result&lt;Uint8Array, JsValue&gt; {\n    if raw.len() % 4 != 0 { return Err(JsValue::from_str(&quot;bad length&quot;)); }\n    let mut out = Vec::with_capacity(raw.len());\n    for px in raw.chunks_exact(4) {\n        out.extend_from_slice(&amp;invert_pixel(px));\n    }\n    Ok(Uint8Array::from(&amp;out[..]))\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn inverts_one_pixel() {\n        assert_eq!(invert_pixel(&amp;[10, 20, 30, 255]), [245, 235, 225, 255]);\n    }\n    #[test]\n    fn rejects_bad_length() {\n        assert!(invert(&amp;[1, 2, 3]).is_err());\n    }\n}" explain="把「纯计算」与「边界转换」分开，既能单测，也方便以后复用到非 WASM 目标。" />
 
 ## 常见坑
 
@@ -154,6 +154,6 @@ python3 -m http.server 8080     # 打开 index.html
 - 判断要不要上 WASM，看的是「计算耗时 / 拷贝耗时」的比值，而不是语言本身。
 - 数据常驻 + 批量调用 + 只回传标量，是三种最有效的优化方向。
 
-<CheckList id="wasm-practice-check" title="验收清单" :items='["JS 页面能调用 add 与 grayscale 并显示结果", "能说清两次拷贝分别发生在哪", "做了 JS 版与 WASM 版的耗时对比", "能解释 mean_luma 为何比 grayscale 便宜", "非法长度返回可读错误而不是 panic", "能说出至少两种减少拷贝的做法"]' />
+<CheckList id="wasm-practice-check" title="验收清单" :items='["JS 页面能调用 add 与 grayscale 并显示结果", "能说清两次拷贝分别发生在哪", "做了 JS 版与 WASM 版的耗时对比", "能解释 mean_luma 为何比 grayscale 便宜", "非法长度返回可读错误而不是 panic", "能说出至少两种减少拷贝的做法", "跑通信号：图像处理前后的结果符合预期，并给出量化耗时对比"]' />
 
 [上一讲：第 58 讲 WASM 工具链 →](/projects/frontend/wasm.md) · [下一讲：第 60 讲 Leptos 写前端 SPA →](/projects/frontend/leptos.md)

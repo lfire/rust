@@ -3,7 +3,7 @@ title: 第 16 讲 · 所有权三法则与 Move
 description: 三条规则从哪来、赋值/传参/返回时所有权怎么转移、以及怎么读 E0382 报错。
 ---
 
-<StageHeader stage="L3 · 第 16 讲" level="★★★☆☆" time="25 分钟" goal="能逐行预判一段代码里值的所有权归谁" prereq="L2 → L3 过渡页 · 所有权初体验" />
+<StageHeader stage="L3 · 第 16 讲" level="★★★☆☆" time="约 50 分钟" goal="能逐行预判一段代码里值的所有权归谁" prereq="L2 → L3 过渡页 · 所有权初体验" />
 
 # 第 16 讲 · 所有权三法则与 Move
 
@@ -66,7 +66,7 @@ fn main() {
 
 <ConceptDiagram type="ownership" title="移动只搬栈上的三个机器字，堆数据原封不动" />
 
-<Callout type="tip" title="一个很实用的心智模型" text="把函数签名看成一份合同：`s: String` 是「把东西送出去」，`s: &String` 是「借给别人看一眼」，`-> String` 是「对方还你一个新值」。看到签名就知道调用之后原变量还在不在。" />
+<Callout type="tip" title="一个很实用的心智模型" text="把函数签名看成一份合同：`s: String` 是「把东西送出去」，`s: &String` 是「借给别人看一眼」，`-&gt; String` 是「对方还你一个新值」。看到签名就知道调用之后原变量还在不在。" />
 
 还有几处容易忽略的移动：
 
@@ -113,7 +113,20 @@ fn main() {
 
 <Quiz no="16-3" q="下面哪些操作会发生所有权移动？" :options='["把 String 传给签名为 s: String 的函数", "把 String push 进 Vec&lt;String&gt;", "对 i32 执行 let y = x;", "在闭包前加 move 并捕获 String"]' answer="0,1,3" multi="true" explain="i32 是 Copy，赋值按位复制不移动；其余三项都转移所有权。" />
 
-<Exercise title="找出所有移动点" task="读下面代码，指出哪几行发生了所有权移动，并把 `consume` 改成借用版本让程序能编译。" hints='["count 是 i32，传参不会移动", "consume 的签名是 String，调用处会移动", "改成 &amp;String 后，调用处要加 &amp;"]' solution="fn consume(s: &String) { println!(&quot;{}&quot;, s); }\n\nfn main() {\n    let name = String::from(&quot;Rust&quot;);\n    let count = 5;\n    consume(&name);\n    println!(&quot;{} {}&quot;, name, count);\n}" explain="name 的移动点在修改前的 consume(name)；count 是 Copy，传参只是复制。" />
+下面这段故意编译不过，先读一遍再改：
+
+```rust
+fn consume(s: String) { println!("{}", s); }
+
+fn main() {
+    let name = String::from("Rust");
+    let count = 5;
+    consume(name);                       // name 的所有权被移走
+    println!("{} {}", name, count);      // ❌ borrow of moved value
+}
+```
+
+<Exercise title="找出所有移动点" task="读上面这段故意报错的代码，指出哪几行发生了所有权移动，并把 `consume` 改成借用版本让程序能编译。" hints='["count 是 i32，传参不会移动", "consume 的签名是 String，调用处会移动", "改成 &amp;String 后，调用处要加 &amp;"]' solution="fn consume(s: &String) { println!(&quot;{}&quot;, s); }\n\nfn main() {\n    let name = String::from(&quot;Rust&quot;);\n    let count = 5;\n    consume(&name);\n    println!(&quot;{} {}&quot;, name, count);\n}" explain="name 的移动点在修改前的 consume(name)；count 是 Copy，传参只是复制。" />
 
 ## 小结
 
@@ -124,4 +137,4 @@ fn main() {
 
 <CheckList id="ownership-check" title="学完本节，你应该能…" :items='["背出所有权三法则并解释其来由", "指出一段代码里所有发生移动的行", "从函数签名判断调用后原变量是否可用", "读懂 E0382 并给出至少两种修法"]' />
 
-[下一讲：Copy、Clone 与自动 drop →](/core/copy-drop.md) · [回到阶段三导览 →](/core/)
+[上一讲：第 15 讲 →](/basics/capstone.md) · [下一讲：Copy、Clone 与自动 drop →](/core/copy-drop.md) · [回到阶段三导览 →](/core/)

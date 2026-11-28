@@ -3,7 +3,7 @@ title: 第 22 讲 · 生命周期标注与省略规则
 description: 什么时候必须写 'a、三条省略规则、带引用的结构体与 impl，以及生命周期 bound 与 'static。
 ---
 
-<StageHeader stage="L3 · 第 22 讲" level="★★★★☆" time="28 分钟" goal="看懂 'a 标注并会写带引用的函数与结构体" prereq="第 21 讲 生命周期直觉" />
+<StageHeader stage="L3 · 第 22 讲" level="★★★★☆" time="约 75 分钟" goal="看懂 'a 标注并会写带引用的函数与结构体" prereq="第 21 讲 生命周期直觉" />
 
 # 第 22 讲 · 生命周期标注与省略规则
 
@@ -84,6 +84,8 @@ fn main() {
 2. 如果**恰好只有一个**输入生命周期，它赋给所有输出生命周期。
 3. 如果有多个输入生命周期，但其中一个是 `&self` / `&mut self`（方法），那么 `self` 的生命周期赋给所有输出。
 
+规则 3 的例子借用了结构体的写法；`struct` / `impl` / `&self` 到 [第 23 讲](/core/struct-enum.md) 才系统展开，这里只看省略规则怎么定位返回值的来源，先照抄。
+
 ```rust
 // 规则 2：只有一个输入引用，返回值必然来自它
 fn first_word(s: &str) -> &str {
@@ -136,6 +138,8 @@ impl<'a> Excerpt<'a> {
 
 ## 五、生命周期 bound 与 `'static`
 
+下面的签名借用了泛型与 trait bound 的写法，[第 28–29 讲](/core/traits.md) 才展开；这里只需看生命周期约束怎么表达，先照抄。
+
 ```rust
 // T: 'a —— T 内部不能含有比 'a 更短的引用
 struct Ref<'a, T: 'a> { value: &'a T }
@@ -170,9 +174,9 @@ fn apply(f: for<'a> fn(&'a str), s: &str) { f(s) }
 
 <Predict no="22-4" q="两个输入都标同一个 'a 时，返回值能活多久？" :options='["到较长的那个输入销毁", "到较短的那个输入销毁", "永远", "由调用方决定"]' answer="1" output="到较短的那个输入销毁" explain="取交集才能保证返回引用在两个输入都有效时一定有效；这也是 E0597 的常见来源。" />
 
-<FillBlank tpl="fn pick___(x: &amp;str, y: &amp;str) -&gt; &amp;str {\n    if x.len() &gt; y.len() { x } else { y }\n}" answers="'a" hint="泛型尖括号里写一个撇号加小写字母。" explain="正确写法是 fn pick&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str；本题只练标注本身。" />
+<FillBlank tpl="fn pick___(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str {\n    if x.len() &gt; y.len() { x } else { y }\n}" answers="&lt;'a&gt;" hint="在函数名后补上生命周期参数：尖括号里写一个撇号加小写字母。" explain="正确写法是 fn pick&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str；本题只练标注本身。" />
 
-<Exercise title="写出 Excerpt 并修好过度约束" task="1. 定义 `struct Excerpt&lt;'a&gt; { part: &amp;'a str }`，写方法 `fn len(&self) -&gt; usize`。2. 下面函数把两个输入绑成同一个 `'a`，导致调用方被无谓限制；请改成两个独立生命周期，使返回值只依赖 `x`。" hints='["impl 块要重复声明同一个生命周期参数", "给两个输入各用独立的生命周期参数，返回值只绑第一个", "只有一个输出引用时规则 2 能自动推导，但显式写出来更清楚"]' solution="struct Excerpt&lt;\x27a&gt; { part: &amp;\x27a str }\nimpl&lt;\x27a&gt; Excerpt&lt;\x27a&gt; {\n    fn len(&amp;self) -&gt; usize { self.part.len() }\n}\n\nfn f&lt;\x27a, \x27b&gt;(x: &amp;\x27a str, _y: &amp;\x27b str) -&gt; &amp;\x27a str { x }" explain="生命周期参数越少、约束越松，调用方越自由 —— 别习惯性把全部引用都写成同一个 'a。" />
+<Exercise title="写出 Excerpt 并修好过度约束" task="1. 定义 `struct Excerpt&lt;'a&gt; { part: &amp;'a str }`，写方法 `fn len(&self) -&gt; usize`。2. 下面函数把两个输入绑成同一个 `'a`，导致调用方被无谓限制；请改成两个独立生命周期，使返回值只依赖 `x`。" hints='["impl 块要重复声明同一个生命周期参数", "给两个输入各用独立的生命周期参数，返回值只绑第一个", "只有一个输出引用时规则 2 能自动推导，但显式写出来更清楚"]' solution="struct Excerpt&lt;'a&gt; { part: &amp;'a str }\nimpl&lt;'a&gt; Excerpt&lt;'a&gt; {\n    fn len(&amp;self) -&gt; usize { self.part.len() }\n}\n\nfn f&lt;'a, 'b&gt;(x: &amp;'a str, _y: &amp;'b str) -&gt; &amp;'a str { x }" explain="生命周期参数越少、约束越松，调用方越自由 —— 别习惯性把全部引用都写成同一个 'a。" />
 
 ## 常见坑
 
@@ -180,7 +184,7 @@ fn apply(f: for<'a> fn(&'a str), s: &str) { f(s) }
 | --- | --- |
 | E0106 `missing lifetime specifier` | 按 help 补 `'a`，再检查是否真的需要返回引用 |
 | E0597 但签名看起来对 | 返回值受较短输入约束，把值提到外层创建 |
-| E0623 / `lifetime mismatch` | 两个本该独立的生命周期被标成同一个 |
+| E0597 / `lifetime mismatch` | 两个本该独立的生命周期被标成同一个，调用方被绑到较短的那个 |
 | 结构体到处要带 `'a` | 优先改成拥有所有权的字段（`String`） |
 | 以为 `'static` 能续命 | 它只是承诺，不是延长；用 `String` / `Arc` 更安全 |
 

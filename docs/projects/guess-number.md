@@ -3,11 +3,15 @@ title: 第 39 讲 · 猜数字游戏
 description: 用标准库 rand + loop + match 做第一个能玩的程序，练输入处理与错误恢复。
 ---
 
-<StageHeader stage="L5 · 第 39 讲" level="★☆☆☆☆" time="45 分钟" goal="完成一个能交互、能容错的命令行程序" prereq="L2 全部" />
+<StageHeader stage="L5 · 第 39 讲" level="★☆☆☆☆" time="约 45 分钟" goal="完成一个能交互、能容错的命令行程序" prereq="L2 全部" />
 
 # 第 39 讲 · 猜数字游戏
 
 **场景**：命令行小游戏。别小看它 —— 一个真正能用的交互程序，需要处理「用户乱输入」「输入不是数字」「猜大猜小」「如何退出」四件事，这正是所有命令行工具的缩影。
+
+<Callout type="idea" title="为什么刚从 5 星的第 38 讲过来，这里只有 1 星" text="这是刻意的**换阶段热身**，不是内容倒退。L4 最后三讲讲的是 Future、Pin、tokio 这些运行时底层，抽象程度全书最高；进入 L5，第一件事是把注意力从「理解机制」换回「交付一个能用的东西」。本讲只用得到 L2 的变量、loop 和 match，一个 L3/L4 概念都不用，目的就是让你先完整地跑通一个项目、重建手感。L5 的星级衡量的是**工程复杂度**，会在类内从 1 星重新爬到 5 星（第 53、55、56、66 讲）；星级口径的完整说明见 [66 讲目录](/guide/curriculum.md)。" />
+
+<Callout type="note" title="这一讲真正的新东西不是语法" text="是三件工程事：给项目加一个外部依赖、从 stdin 读输入、让程序在用户输入错误时**恢复**而不是崩溃。这三件事后面 27 个项目都会反复出现，所以哪怕觉得「猜数字太简单」，也请把练习做完再走。" />
 
 ## 你会练到什么
 
@@ -104,7 +108,7 @@ cargo run
 
 <Quiz no="39-2" q="`read_line(&mut guess)` 为什么传可变引用？" :options='["因为函数要往 String 里追加读到的内容", "因为 stdin 是全局变量", "因为 Rust 不允许传不可变引用", "因为要清空输入缓冲区"]' answer="0" explain="read_line 会把用户输入追加到传入的 String 末尾，因此需要 &mut。" />
 
-<Exercise title="加一个难度选择" task="让程序启动时询问难度（1 简单 / 2 困难），简单模式范围 1~50 且 10 次机会，困难模式范围 1~200 且 5 次机会。把「范围」和「次数」提取成变量，不要复制两份主循环。" hints='["用 (u32, u32) 元组保存范围和次数", "gen_range(1..=max) 里的 max 换成变量", "主循环用 for attempt in 1..=max_tries"]' solution="let (max, max_tries): (u32, u32) = match read_choice().as_str() {\n    &quot;1&quot; => (50, 10),\n    _      => (200, 5),\n};\nlet secret = rand::thread_rng().gen_range(1..=max);\nfor attempt in 1..=max_tries { /* 原有循环逻辑，提示改用 max */ }" explain="把变化的部分抽成数据，主逻辑只留一份 —— 这就是最朴素的「消除重复」。" />
+<Exercise title="加一个难度选择" task="让程序启动时询问难度（1 简单 / 2 困难），简单模式范围 1~50 且 10 次机会，困难模式范围 1~200 且 5 次机会。把「范围」和「次数」提取成变量，不要复制两份主循环。" hints='["用 (u32, u32) 元组保存范围和次数", "gen_range(1..=max) 里的 max 换成变量", "主循环用 for attempt in 1..=max_tries"]' solution="fn read_choice() -&gt; String {\n    let mut s = String::new();\n    std::io::stdin().read_line(&amp;mut s).unwrap();\n    s.trim().to_string()\n}\n\n// 把完整代码里的 1..=100 换成 1..=max\nlet (max, max_tries): (u32, u32) = match read_choice().as_str() {\n    &quot;1&quot; =&gt; (50, 10),\n    _      =&gt; (200, 5),\n};\nlet secret = rand::thread_rng().gen_range(1..=max);\nfor attempt in 1..=max_tries { /* 原有循环逻辑，提示改用 max */ }" explain="把变化的部分抽成数据，主逻辑只留一份 —— 这就是最朴素的「消除重复」。" />
 
 ## 扩展挑战
 
@@ -112,6 +116,6 @@ cargo run
 - 用二分策略实现一个「电脑自己猜」的模式，体会循环不变式。
 - 把游戏逻辑抽成 `fn play(range: u32, tries: u32) -> bool`，给它写单元测试。
 
-<CheckList id="guess-check" title="验收清单" :items='["程序能正常运行并给出大小提示", "输入非数字不会崩溃", "超出范围会提示而非误判", "猜对和次数用完都有明确结局"]' />
+<CheckList id="guess-check" title="验收清单" :items='["程序能正常运行并给出大小提示", "输入非数字不会崩溃", "超出范围会提示而非误判", "猜对和次数用完都有明确结局", "跑通信号：输入非数字时程序不退出、给出提示并继续等待，猜中后正常结束"]' />
 
-[下一个项目：第 40 讲 mini-grep 文件搜索 →](/projects/mini-grep.md)
+[上一讲：第 38 讲 →](/concurrency/async-io.md) · [下一个项目：第 40 讲 mini-grep 文件搜索 →](/projects/mini-grep.md)

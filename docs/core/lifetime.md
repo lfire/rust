@@ -3,7 +3,7 @@ title: 第 21 讲 · 生命周期：引用不能比活得更久
 description: 用一句话建立生命周期直觉，读懂 E0597，区分作用域与生命周期，理解 NLL。
 ---
 
-<StageHeader stage="L3 · 第 21 讲" level="★★★☆☆" time="22 分钟" goal="能判断一个引用会不会悬空并读懂 E0597" prereq="第 19/20 讲 可变借用与切片" />
+<StageHeader stage="L3 · 第 21 讲" level="★★★★☆" time="约 65 分钟" goal="能判断一个引用会不会悬空并读懂 E0597" prereq="第 19/20 讲 可变借用与切片" />
 
 # 第 21 讲 · 生命周期：引用不能比活得更久
 
@@ -72,7 +72,7 @@ fn main() {
 ```rust
 fn dangle() -> &String {
     let s = String::from("hi");
-    &s                          // E0515
+    &s                          // 先报 E0106；补上生命周期参数后才是 E0515
 }
 ```
 
@@ -81,16 +81,16 @@ fn dangle() -> &String {
 ### 2. 临时值没有绑定
 
 ```rust
-// ❌ 临时 String 在语句结束就销毁
+// ⚠️ 这一行其实能编译：临时值被延长到 r 的作用域，但写法容易让人误判存活范围
 // let r = &String::from("hi");
 
-// ✅ 先绑定，让值活得够久
+// ✅ 推荐：先绑定，谁拥有、活多久一眼可见
 let owner = String::from("hi");
 let r = &owner;
 println!("{}", r);
 ```
 
-Rust 对「直接借一个临时值」有**临时值生命周期延长**规则：`let r = &String::from("hi");` 在这个特定写法里其实是合法的（临时值被延长到 `r` 的作用域）。但把它传给函数再返回引用就不行：
+Rust 对「直接借一个临时值」有**临时值生命周期延长**规则：`let r = &String::from("hi");` 在这个特定写法里是合法的（临时值被延长到 `r` 的作用域），所以上面的注释不是「编译不过」，而是「不推荐这么写」。但把它传给函数再返回引用就不行：
 
 ```rust
 fn first(s: &String) -> &str { &s[0..1] }
@@ -121,7 +121,9 @@ let s: &'static str = "我写在程序的只读数据段里";
 
 <Callout type="tip" title="别急着写标注" text="绝大多数情况编译器能自己推导，你一行生命周期参数都不用写。真正需要手写标注的典型场景只有一个：**多个引用参数 + 返回引用，且编译器无法判断返回值来自谁**。第 22 讲专门处理它。" />
 
-<Predict no="21-1" q="下面这段能编译吗？" :options='["能，输出 hello", "不能：result 引用的值已被销毁", "能，输出空字符串", "能编译但输出乱码"]' answer="1" output="error[E0597]: `inner` does not live long enough" explain="inner 在内层块结束时销毁，而 result 在外层还被使用；返回引用的有效区间取两个输入中较短者。" />
+下面的签名先照抄，`<'a>` 的写法第 22 讲才展开；这题只判断「引用能不能活到用它的地方」。
+
+<Predict no="21-1" q="下面这段（签名里的 &lt;'a&gt; 先照抄，第 22 讲展开）能编译吗？" :options='["能，输出 hello", "不能：result 引用的值已被销毁", "能，输出空字符串", "能编译但输出乱码"]' answer="1" output="error[E0597]: `inner` does not live long enough" explain="inner 在内层块结束时销毁，而 result 在外层还被使用；返回引用的有效区间取两个输入中较短者。" />
 
 ```rust
 fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {
@@ -145,14 +147,14 @@ fn main() {
 
 <Quiz no="21-4" q="`let r = &String::from(&quot;hi&quot;);` 在很多情况下能编译，是因为？" :options='["String 是 Copy", "临时值生命周期延长规则把临时值活到 r 的作用域", "编译器自动改成 String", "运行时才分配"]' answer="1" explain="这是 Rust 对直接借用临时值的特殊延长规则；但把临时值传进函数再返回引用仍然不行。" />
 
-<Exercise title="修好三处悬空" task="下面三段代码分别有问题，逐一给出修法：1. 返回局部变量引用；2. 内层块里创建的 String 被外层引用；3. 持有 Vec 元素引用时 push。要求都不使用 clone。" hints='["1. 改成返回 String（交出所有权）", "2. 把使用挪进内层块，或把值提到外层创建", "3. 先使用引用，作用域结束后再 push"]' solution="// 1. \nfn make() -&gt; String { String::from(&quot;hi&quot;) }\n\n// 2. \nfn main() {\n    let owner = String::from(&quot;hello&quot;);\n    let r = &amp;owner;\n    println!(&quot;{}&quot;, r);\n}\n\n// 3. \nlet mut v = vec![1, 2, 3];\nlet n = v[0];        // 直接取值，借用立刻结束\nv.push(4);\nprintln!(&quot;{}&quot;, n);" explain="共同思路：让引用的使用落在被引用值的存活区间内，或者干脆不持有引用（取值 / 交出所有权）。" />
+<Exercise title="修好三处悬空" task="上面「常见的悬空场景」里那三段代码分别有问题，逐一给出修法（参考答案里的三段是独立片段，各自单独放进文件运行）：1. 返回局部变量引用；2. 内层块里创建的 String 被外层引用；3. 持有 Vec 元素引用时 push。要求都不使用 clone。" hints='["1. 改成返回 String（交出所有权）", "2. 把使用挪进内层块，或把值提到外层创建", "3. 先使用引用，作用域结束后再 push"]' solution="// 1. \nfn make() -&gt; String { String::from(&quot;hi&quot;) }\n\n// 2. \nfn main() {\n    let owner = String::from(&quot;hello&quot;);\n    let r = &amp;owner;\n    println!(&quot;{}&quot;, r);\n}\n\n// 3. \nfn demo_vec() {\n    let mut v = vec![1, 2, 3];\n    let n = v[0];        // 直接取值，借用立刻结束\n    v.push(4);\n    println!(&quot;{}&quot;, n);\n}" explain="共同思路：让引用的使用落在被引用值的存活区间内，或者干脆不持有引用（取值 / 交出所有权）。" />
 
 ## 常见坑
 
 | 现象 | 处理 |
 | --- | --- |
 | E0597 `does not live long enough` | 引用用到值销毁之后；提前使用或把值提到外层 |
-| E0515 返回局部变量引用 | 返回拥有所有权的值 |
+| E0106 / E0515 返回局部变量引用 | 返回拥有所有权的值 |
 | E0106 `missing lifetime specifier` | 编译器推不出返回值来自谁 → 第 22 讲 |
 | 觉得「明明还在作用域里」 | NLL 看最后一次使用，不是花括号 |
 | 误以为 `'static` 能随便加 | 它是很强的承诺，先看能否改成拥有所有权的类型 |

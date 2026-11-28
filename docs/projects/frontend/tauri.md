@@ -3,7 +3,7 @@ title: 第 61 讲 · Tauri 桌面应用
 description: 用 Rust 命令 + 系统 WebView 做一个本地笔记应用，理解 IPC、能力系统与和 Electron 的取舍。
 ---
 
-<StageHeader stage="L5 · 第 61 讲" level="★★★★☆" time="85 分钟" goal="做出一个可打包的 Rust 桌面应用" prereq="L3 全部 + 基础前端 / Node" />
+<StageHeader stage="L5 · 第 61 讲" level="★★★★☆" time="约 85 分钟" goal="做出一个可打包的 Rust 桌面应用" prereq="L3 全部 + 基础前端 / Node" />
 
 # 第 61 讲 · Tauri 桌面应用
 
@@ -54,6 +54,10 @@ name = "notes-desktop"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "notes_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -69,6 +73,7 @@ serde_json = "1"
 
 ```rust
 use serde::Serialize;
+use tauri::Manager;   // app.path() / app.manage() 都来自这个 trait
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -133,6 +138,7 @@ fn save_note(name: &str, body: &str, state: tauri::State<'_, AppState>) -> Resul
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
+            // app.path() / app.manage() 由顶部的 use tauri::Manager 提供
             let base = app.path().app_data_dir().expect("无法取得应用数据目录");
             let notes = base.join("notes");
             fs::create_dir_all(&notes).expect("无法创建笔记目录");
@@ -148,7 +154,7 @@ pub fn run() {
 ```rust
 // src-tauri/src/main.rs
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-fn main() { notes_desktop_lib::run() }
+fn main() { notes_desktop_lib::run() }   // [lib] name 已在上方的 Cargo.toml 里配好
 ```
 
 ## 前端调用
@@ -260,6 +266,6 @@ fn main() {
 - 接 [第 60 讲 Leptos](/projects/frontend/leptos.md) 作为前端，做成**全 Rust 技术栈**的桌面应用。
 - 用 `tauri-plugin-updater` 实现签名更新，并在 CI 里做三平台打包。
 
-<CheckList id="tauri-check" title="验收清单" :items='["npm run tauri dev 能打开窗口并列出笔记", "保存 / 读取 / 删除都走 Rust 命令", "非法文件名被拒绝且给出中文提示", "Result 错误能在前端显示而非白屏", "npm run tauri build 产出安装包"]' />
+<CheckList id="tauri-check" title="验收清单" :items='["npm run tauri dev 能打开窗口并列出笔记", "保存 / 读取 / 删除都走 Rust 命令", "非法文件名被拒绝且给出中文提示", "Result 错误能在前端显示而非白屏", "npm run tauri build 产出安装包", "跑通信号：桌面窗口能通过 IPC 调用 Rust 命令并把结果显示出来"]' />
 
-[下一个项目：第 62 讲 Node 原生插件 →](/projects/frontend/node-addon.md)
+[上一讲：第 60 讲 →](/projects/frontend/leptos.md) · [下一个项目：第 62 讲 Node 原生插件 →](/projects/frontend/node-addon.md)

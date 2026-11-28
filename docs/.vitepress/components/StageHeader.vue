@@ -37,7 +37,7 @@ onUnmounted(() => {
     <div class="rb-stage-chips">
       <span v-if="stage" class="chip"><b>{{ stage }}</b></span>
       <span v-if="level" class="chip">难度 {{ level }}</span>
-      <span v-if="time" class="chip">约 {{ time }}</span>
+      <span v-if="time" class="chip">{{ time }}</span>
       <span v-if="prereq" class="chip">前置：{{ prereq }}</span>
     </div>
     <div class="rb-stage-right">

@@ -3,7 +3,7 @@ title: 第 56 讲 · KV 第 5 步：生产化
 description: 配置、集成测试、性能压测、指标监控与 CI/CD，把项目从「能跑」变成「能上线」。
 ---
 
-<StageHeader stage="L5 · 第 56 讲 · KV 第 5 步" level="★★★★★" time="100 分钟" goal="补齐一个真实 Rust 服务的工程要素" prereq="KV 第 4 步" />
+<StageHeader stage="L5 · 第 56 讲 · KV 第 5 步" level="★★★★★" time="约 100 分钟" goal="补齐一个真实 Rust 服务的工程要素" prereq="KV 第 4 步" />
 
 # 第 56 讲 · KV 第 5 步：生产化
 
@@ -25,6 +25,17 @@ key = "certs/server.key"
 [log]
 level = "info"
 ```
+
+本节的 `load()` 用到三个外部 crate，先加到 `Cargo.toml`：
+
+```toml
+[dependencies]
+config = "0.14"
+serde = { version = "1", features = ["derive"] }
+anyhow = "1"
+```
+
+下面的 `ServerConfig` / `TlsConfig` / `LogConfig` 是本项目的三个配置结构，各自 `#[derive(Deserialize)]`，字段与 `config/default.toml` 对应；为节省篇幅这里不展开定义。
 
 ```rust
 use serde::Deserialize;
@@ -48,13 +59,13 @@ impl Config {
 }
 ```
 
-<Callout type="tip" title="配置优先级" text="默认值 < 配置文件 < 环境变量 < 命令行参数。生产环境的密钥永远不要写进配置文件，用环境变量或密钥管理服务注入。" />
+<Callout type="tip" title="配置优先级" text="默认值 &lt; 配置文件 &lt; 环境变量 &lt; 命令行参数。生产环境的密钥永远不要写进配置文件，用环境变量或密钥管理服务注入。" />
 
 ## 二、测试金字塔
 
 | 层级 | 放哪 | 测什么 |
 | --- | --- | --- |
-| 单元测试 | `src/**` 的 `#[cfg(test)]` | Storage、命令编解码、帧边界 |
+| 单元测试 | `src/` 目录下的 `#[cfg(test)]` | Storage、命令编解码、帧边界 |
 | 集成测试 | `tests/` | 真实 TCP + TLS 跑完整请求响应 |
 | 性能测试 | `benches/` | 吞吐与延迟，防止重构引入退化 |
 | 端到端 | CI 里起容器 | 配置加载、启动、健康检查、优雅关闭 |
@@ -84,14 +95,20 @@ async fn set_then_get_over_tls() {
 ```toml
 [dev-dependencies]
 criterion = { version = "0.5", features = ["async_tokio"] }
+
+[[bench]]
+name = "kv_bench"
+harness = false   # criterion 自己生成 main，必须关掉 libtest harness
 ```
 
 ```rust
 // benches/kv_bench.rs
 use criterion::{criterion_group, criterion_main, Criterion};
+use kv::{Service, MemTable, Command, Value};   // 换成你自己 crate 的实际路径
 
 fn bench_set_get(c: &mut Criterion) {
-    let rt = tokio::runtime::Runtime::new().unwrap();
+    // 下面是同步 bench，不需要 runtime；若要用异步基准，改成 b.to_async(&rt).iter(...)
+    let _rt = tokio::runtime::Runtime::new().unwrap();
     let mut svc = Service::new(MemTable::default());
     c.bench_function("set+get 1000 次", |b| {
         b.iter(|| {
@@ -104,7 +121,6 @@ fn bench_set_get(c: &mut Criterion) {
             }
         })
     });
-    let _ = rt;
 }
 criterion_group!(benches, bench_set_get);
 criterion_main!(benches);
@@ -118,6 +134,8 @@ cargo bench
 压测时重点看三件事：**锁竞争**（`Arc<Mutex<Service>>` 是全局串行点）、**帧大小**（大 value 的拷贝开销）、**订阅广播的 lag**。发现瓶颈后再考虑分片存储、无锁结构或 `DashMap`，不要提前优化。
 
 ## 四、可观测性：日志 / 指标 / 追踪
+
+本段还需要 `tracing = "0.1"` 与 `tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }` 两个依赖。
 
 ```rust
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -172,8 +190,8 @@ jobs:
 
 ## 项目收尾
 
-<CheckList id="kv5-check" title="贯穿项目总验收" :items='["五步的每一层都能说清职责", "配置、测试、压测、指标、CI 全部就位", "从第 1 步到现在的测试始终全绿", "能画出完整架构图并解释每次重构的动机"]' />
+<CheckList id="kv5-check" title="贯穿项目总验收" :items='["五步的每一层都能说清职责", "配置、测试、压测、指标、CI 全部就位", "从第 1 步到现在的测试始终全绿", "能画出完整架构图并解释每次重构的动机", "跑通信号：cargo bench 产出基线数据，日志里能看到结构化字段"]' />
 
 走完这五步，你已经完整经历了一个 Rust 服务从「一个 HashMap」到「可上线系统」的全过程。KV Server 这条贯穿线到此收束，下一讲把这些做法抽成通用的工程原则；再往后的 58–66 讲会换到浏览器、边缘节点与裸机这些新宿主。
 
-[下一讲：第 57 讲 软件架构、生态与持续精进 →](/projects/production.md) · [回到 66 讲完整目录 →](/guide/curriculum.md)
+[上一讲：第 55 讲 →](/projects/kv/4-refactor.md) · [下一讲：第 57 讲 软件架构、生态与持续精进 →](/projects/production.md) · [回到 66 讲完整目录 →](/guide/curriculum.md)

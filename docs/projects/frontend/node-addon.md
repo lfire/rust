@@ -3,7 +3,7 @@ title: 第 62 讲 · napi-rs 写 Node 原生插件
 description: 用 N-API 把 Rust 模块暴露给 Node.js，理解 SWC / Rspack 一类前端工具链的底层形态与异步回调桥接。
 ---
 
-<StageHeader stage="L5 · 第 62 讲" level="★★★★★" time="90 分钟" goal="写出可被 require/import 的 Rust 原生模块" prereq="L3 + L4 线程 + 基础 Node" />
+<StageHeader stage="L5 · 第 62 讲" level="★★★★★" time="约 90 分钟" goal="写出可被 require/import 的 Rust 原生模块" prereq="L3 + L4 线程 + 基础 Node" />
 
 # 第 62 讲 · napi-rs 写 Node 原生插件
 
@@ -39,6 +39,7 @@ crate-type = ["cdylib"]
 [dependencies]
 napi = { version = "2", features = ["napi6", "tokio_rt"] }
 napi-derive = "2"
+tokio = { version = "1", features = ["rt-multi-thread"] }   # spawn_blocking 用到
 ```
 
 ```json
@@ -55,7 +56,7 @@ napi-derive = "2"
 }
 ```
 
-<StepBox title="分步实现" :steps='[{"title":"导出同步函数","body":"`#[napi] pub fn fnv1a(input: String) -&gt; u32`，先跑通 require 调用。","tip":"napi 会自动生成 .d.ts 类型声明。"},{"title":"导出 struct","body":"`#[napi] pub struct BatchHasher` 加 `#[napi] impl`，让 JS 能 new 出有状态的对象。","tip":"内部持有 Vec&lt;String&gt;，避免每次调用都跨边界传整批数据。"},{"title":"异步函数","body":"`#[napi] pub async fn hash_files(paths: Vec&lt;String&gt;) -&gt; napi::Result&lt;Vec&lt;String&gt;&gt;`，返回 Promise。","tip":"内部用 spawn_blocking 做 IO，别占用 Node 事件循环线程。"},{"title":"错误映射","body":"返回 `napi::Result&lt;T&gt;`，用 `napi::Error::from_reason(...)` 给出可读信息。","tip":"别让 panic 穿过 ABI 边界，那会直接终止 Node 进程。"},{"title":"生成类型与构建","body":"`napi build --platform --release` 产出 .node 与 index.d.ts，写个 JS 脚本验证。"},{"title":"多平台发布","body":"CI 用 matrix 分别构建 linux-x64-gnu / darwin-arm64 / win32-x64-msvc，并用 optionalDependencies 分发。"}]' />
+<StepBox title="分步实现" :steps='[{"title":"导出同步函数","body":"`#[napi] pub fn hash_text(input: String) -&gt; String`，先跑通 require 调用（内部私有函数才叫 fnv1a）。","tip":"napi 会自动生成 .d.ts 类型声明。"},{"title":"导出 struct","body":"`#[napi] pub struct BatchHasher` 加 `#[napi] impl`，让 JS 能 new 出有状态的对象。","tip":"内部持有 Vec&lt;String&gt;，避免每次调用都跨边界传整批数据。"},{"title":"异步函数","body":"`#[napi] pub async fn hash_files(paths: Vec&lt;String&gt;) -&gt; napi::Result&lt;Vec&lt;String&gt;&gt;`，返回 Promise。","tip":"内部用 spawn_blocking 做 IO，别占用 Node 事件循环线程。"},{"title":"错误映射","body":"返回 `napi::Result&lt;T&gt;`，用 `napi::Error::from_reason(...)` 给出可读信息。","tip":"别让 panic 穿过 ABI 边界，那会直接终止 Node 进程。"},{"title":"生成类型与构建","body":"`napi build --platform --release` 产出 .node 与 index.d.ts，写个 JS 脚本验证。"},{"title":"多平台发布","body":"CI 用 matrix 分别构建 linux-x64-gnu / darwin-arm64 / win32-x64-msvc，并用 optionalDependencies 分发。"}]' />
 
 ## 完整代码：`src/lib.rs`
 
@@ -196,6 +197,6 @@ export declare class BatchHasher {
 - 阅读 SWC / Oxc 的 Rust 侧入口，看看真实工具链怎么组织 `#[napi]` 与异步任务。
 - 对照 [第 59 讲 WASM 实战](/projects/frontend/wasm-practice.md)，把同一算法编译成两份产物并实测边界成本差异。
 
-<CheckList id="napi-check" title="验收清单" :items='["napi build --platform --release 产出 .node 与 index.d.ts", "JS 能调用同步函数、class 与 async 函数", "所有对外函数返回 napi::Result 而非 panic", "能解释 ABI 稳定性的价值", "做过一次 JS / WASM / N-API 的耗时对比"]' />
+<CheckList id="napi-check" title="验收清单" :items='["napi build --platform --release 产出 .node 与 index.d.ts", "JS 能调用同步函数、class 与 async 函数", "所有对外函数返回 napi::Result 而非 panic", "能解释 ABI 稳定性的价值", "做过一次 JS / WASM / N-API 的耗时对比", "跑通信号：Node 里 require 原生插件并得到正确的哈希值"]' />
 
-[下一个项目：第 63 讲 全栈类型共享 →](/projects/frontend/fullstack.md)
+[上一讲：第 61 讲 →](/projects/frontend/tauri.md) · [下一个项目：第 63 讲 全栈类型共享 →](/projects/frontend/fullstack.md)

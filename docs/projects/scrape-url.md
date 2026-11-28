@@ -3,7 +3,7 @@ title: 第 41 讲 · 网页抓取转 Markdown
 description: 复刻原课程的第一个实用程序，并把 unwrap 重构成可交付的错误处理与 CLI。
 ---
 
-<StageHeader stage="L5 · 第 41 讲" level="★★☆☆☆" time="50 分钟" goal="第一次真正用外部 crate，并学会检查 HTTP 状态" prereq="L2 Cargo + L3 Result" />
+<StageHeader stage="L5 · 第 41 讲" level="★★☆☆☆" time="约 50 分钟" goal="第一次真正用外部 crate，并学会检查 HTTP 状态" prereq="L2 Cargo + L3 Result" />
 
 # 第 41 讲 · 网页抓取转 Markdown
 
@@ -17,6 +17,8 @@ description: 复刻原课程的第一个实用程序，并把 unwrap 重构成�
 - `Result` + `?` + `context()` 组装可读错误
 - 把「一次性的脚本」重构成可传参的 CLI
 
+先在终端里 `cargo new scrape-url && cd scrape-url`，再按下面的 `Cargo.toml` 装依赖；本讲所有命令都在这个目录执行。
+
 ## 依赖
 
 ```toml
@@ -27,7 +29,7 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 ```
 
-<Callout type="tip" title="关于版本" text="直接使用原教材里的 reqwest 0.11 / html2md 0.2 便于对照学习；新项目可换成 reqwest 0.12（默认使用 rustls）。API 基本一致，遇到编译提示再调整即可。" />
+<Callout type="tip" title="关于版本" text="直接使用原教材里的 reqwest 0.11 / html2md 0.2 便于对照学习；新项目可换成 reqwest 0.12；注意它默认仍是 native-tls（依赖 OpenSSL），要用 rustls 需写 `default-features = false` 并开启 `rustls-tls` 与 `blocking` 两个 feature。API 基本一致，遇到编译提示再调整即可。" />
 
 ## 先看原版（十行跑通）
 
@@ -140,6 +142,6 @@ head -20 rust.md
 - 只提取正文：配合 `scraper` crate 按 CSS 选择器取 `<article>` 再转换。
 - 加简单缓存：用 URL 的哈希做文件名，命中就不请求。
 
-<CheckList id="scrape-check" title="验收清单" :items='["能成功抓取并生成 Markdown 文件", "404 会给出清晰错误而非 panic", "超时与 User-Agent 已配置", "--stdout 开关可用"]' />
+<CheckList id="scrape-check" title="验收清单" :items='["能成功抓取并生成 Markdown 文件", "404 会给出清晰错误而非 panic", "超时与 User-Agent 已配置", "--stdout 开关可用", "跑通信号：生成的 Markdown 文件里能看到抓取到的标题与链接"]' />
 
-[下一个项目：第 42 讲 待办清单（serde 持久化）→](/projects/todo-cli.md)
+[上一讲：第 40 讲 →](/projects/mini-grep.md) · [下一个项目：第 42 讲 待办清单（serde 持久化）→](/projects/todo-cli.md)

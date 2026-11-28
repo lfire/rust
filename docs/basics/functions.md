@@ -3,7 +3,7 @@ title: 第 11 讲 · 函数、语句与表达式
 description: fn 签名、参数、返回值、语句与表达式的区别，以及 Rust 最容易踩的分号坑。
 ---
 
-<StageHeader stage="L2 · 第 11 讲" level="★★☆☆☆" time="15 分钟" goal="能写带参数和返回值的函数" prereq="第 07 讲 概念 + 变量与类型" />
+<StageHeader stage="L2 · 第 11 讲" level="★★☆☆☆" time="约 50 分钟" goal="能写带参数和返回值的函数" prereq="第 07 讲 概念 + 变量与类型" />
 
 # 第 11 讲 · 函数、语句与表达式
 
@@ -138,7 +138,7 @@ fn main() {
 
 <Quiz no="11-3" q="哪些写法是合法的表达式（能产生值）？" :options='["if cond { 1 } else { 2 }", "{ let t = 3; t + 1 }", "let x = 5;", "square(4)"]' answer="0,1,3" multi="true" explain="`let x = 5;` 是语句，不产生值（在 Rust 里它的值是 ()）。" />
 
-<Exercise title="写一个温度判断函数" task="写函数 classify(score: i32) -> i32：90 分以上返回 1，60 到 89 返回 2，其余返回 3；再在 main 里用 for 循环打印 95、70、40 三个分数的分类结果。" hints='["用 if / else if / else，注意返回的是整数", "可以写三个 println! 分别调用 classify"]' solution="fn classify(score: i32) -> i32 {\n    if score >= 90 { 1 }\n    else if score >= 60 { 2 }\n    else { 3 }\n}\n\nfn main() {\n    for s in [95, 70, 40] {\n        println!(&quot;{} -> {}&quot;, s, classify(s));\n    }\n}" explain="if 的每个分支都是表达式，类型必须一致（这里都是 i32）。" />
+<Exercise title="写一个温度判断函数" task="写函数 classify(score: i32) -&gt; i32：90 分以上返回 1，60 到 89 返回 2，其余返回 3；再在 main 里用三次 println! 分别打印 95、70、40 三个分数的分类结果（`for` 循环下一讲才学）。" hints='["用 if / else if / else，注意返回的是整数", "可以写三个 println! 分别调用 classify"]' solution="fn classify(score: i32) -&gt; i32 {\n    if score &gt;= 90 { 1 }\n    else if score &gt;= 60 { 2 }\n    else { 3 }\n}\n\nfn main() {\n    println!(&quot;{} -&gt; {}&quot;, 95, classify(95));\n    println!(&quot;{} -&gt; {}&quot;, 70, classify(70));\n    println!(&quot;{} -&gt; {}&quot;, 40, classify(40));\n}" explain="if 的每个分支都是表达式，类型必须一致（这里都是 i32）。" />
 
 ## 小结
 
@@ -149,4 +149,4 @@ fn main() {
 
 <CheckList id="functions-check" title="学完本节，你应该能…" :items='["写出带参数和返回值类型的函数签名", "解释为什么加了分号就返回不了值", "用 if 表达式给变量赋值", "用元组返回多个值", "看到 expected i32, found () 知道去哪找问题"]' />
 
-[下一讲：控制流 if / loop / while / for →](/basics/control-flow.md)
+[上一讲：第 10 讲 →](/basics/strings.md) · [下一讲：控制流 if / loop / while / for →](/basics/control-flow.md)

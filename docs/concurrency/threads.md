@@ -1,11 +1,11 @@
 ---
-title: 第 32 讲 · 线程与 Send
+title: 第 32 讲 · 线程、move 闭包与 JoinHandle
 description: 用 thread::spawn 创建线程、理解 move 闭包为什么必需，以及 JoinHandle 的作用。
 ---
 
-<StageHeader stage="L4 · 第 32 讲" level="★★★☆☆" time="14 分钟" goal="能创建线程并安全地传递数据" prereq="第 31 讲 Send/Sync" />
+<StageHeader stage="L4 · 第 32 讲" level="★★★☆☆" time="约 40 分钟" goal="能创建线程并安全地传递数据" prereq="第 31 讲 Send/Sync" />
 
-# 第 32 讲 · 线程与 Send
+# 第 32 讲 · 线程、move 闭包与 JoinHandle
 
 上一讲从类型系统讲了 Send / Sync 与 thread::spawn 的约束；这一讲落到写法本身。Rust 标准库自带 1:1 的操作系统线程，开箱即用。
 
@@ -91,9 +91,9 @@ error[E0277]: `Rc<Vec<i32>>` cannot be sent between threads safely
 
 <Quiz no="32-2" q="关于 Send 与 Sync，哪些说法正确？" :options='["Send 表示所有权可在线程间转移", "Sync 表示引用可被多个线程同时持有", "Rc 不是 Send，应换成 Arc", "所有类型都自动实现 Send 和 Sync"]' answer="0,1,2" multi="true" explain="Rc、RefCell、裸指针等并不自动实现这两个标记 trait。" />
 
-<Predict no="32-3" q="把 `Rc::new(5)` 用 move 送进 thread::spawn，会发生什么？" :options='["正常运行", "编译失败：Rc 不能安全地在线程间发送", "能编译但计数偶尔出错", "运行时 panic"]' answer="1" output="error[E0277]: `Rc<i32>` cannot be sent between threads safely" explain="move 只解决生命周期，不解决线程安全；这里必须换成 Arc。" />
+<Predict no="32-3" q="把 `Rc::new(5)` 用 move 送进 thread::spawn，会发生什么？" :options='["正常运行", "编译失败：Rc 不能安全地在线程间发送", "能编译但计数偶尔出错", "运行时 panic"]' answer="1" output="error[E0277]: `Rc&lt;i32&gt;` cannot be sent between threads safely" explain="move 只解决生命周期，不解决线程安全；这里必须换成 Arc。" />
 
-<Exercise title="并行求和" task="把 Vec 中的 8 个数字分成两块，用两个线程分别求和，main 里用 join 收集两个结果并打印总和。" hints='["用 move 把切好的 Vec 移进闭包", "闭包最后一行写 sum 作为返回值", "JoinHandle::join() 返回 Result，返回值在 Ok 里"]' solution="use std::thread;\n\nfn main() {\n    let nums = vec![1, 2, 3, 4, 5, 6, 7, 8];\n    let a = nums[..4].to_vec();\n    let b = nums[4..].to_vec();\n\n    let h1 = thread::spawn(move || a.iter().sum::<i32>());\n    let h2 = thread::spawn(move || b.iter().sum::<i32>());\n\n    let total = h1.join().unwrap() + h2.join().unwrap();\n    println!(&quot;总和 {}&quot;, total);\n}" explain="每个线程独占一份数据，完全不需要锁 —— 这是最安全也最易推理的并发写法。" />
+<Exercise title="并行求和" task="把 Vec 中的 8 个数字分成两块，用两个线程分别求和，main 里用 join 收集两个结果并打印总和。" hints='["用 move 把切好的 Vec 移进闭包", "闭包最后一行写 sum 作为返回值", "JoinHandle::join() 返回 Result，返回值在 Ok 里"]' solution="use std::thread;\n\nfn main() {\n    let nums = vec![1, 2, 3, 4, 5, 6, 7, 8];\n    let a = nums[..4].to_vec();\n    let b = nums[4..].to_vec();\n\n    let h1 = thread::spawn(move || a.iter().sum::&lt;i32&gt;());\n    let h2 = thread::spawn(move || b.iter().sum::&lt;i32&gt;());\n\n    let total = h1.join().unwrap() + h2.join().unwrap();\n    println!(&quot;总和 {}&quot;, total);\n}" explain="每个线程独占一份数据，完全不需要锁 —— 这是最安全也最易推理的并发写法。" />
 
 ## 小结
 

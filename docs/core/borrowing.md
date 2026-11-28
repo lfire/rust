@@ -3,7 +3,7 @@ title: 第 18 讲 · 借用与引用 &T
 description: 用 & 临时借看数据而不抢走所有权，理解多个只读借用、解引用与悬空引用。
 ---
 
-<StageHeader stage="L3 · 第 18 讲" level="★★★☆☆" time="25 分钟" goal="能写出只读借用的函数并说清它为什么不释放数据" prereq="第 17 讲 Copy、Clone 与 drop" />
+<StageHeader stage="L3 · 第 18 讲" level="★★★☆☆" time="约 65 分钟" goal="能写出只读借用的函数并说清它为什么不释放数据" prereq="第 17 讲 Copy、Clone 与 drop" />
 
 # 第 18 讲 · 借用与引用 `&T`
 
@@ -73,7 +73,7 @@ fn main() {
 }
 ```
 
-<Callout type="idea" title="一条惯用规则" text="**函数只读字符串时，参数优先写 `&str`**，同理只读序列时写 `&[T]` 而不是 `&Vec<T>`。更宽泛的借用类型能接更多调用方，且不需要转移所有权。[第 20 讲](/core/slices.md) 会深入切片的内存布局。" />
+<Callout type="idea" title="一条惯用规则" text="**函数只读字符串时，参数优先写 `&str`**，同理只读序列时写 `&[T]` 而不是 `&Vec&lt;T&gt;`。更宽泛的借用类型能接更多调用方，且不需要转移所有权。[第 20 讲](/core/slices.md) 会深入切片的内存布局。" />
 
 ## 四、引用必须始终有效：悬空引用
 
@@ -85,8 +85,10 @@ fn dangle() -> &String {
 ```
 
 ```text
-error[E0515]: cannot return reference to local variable `s`
+error[E0106]: missing lifetime specifier
 ```
+
+编译器先要求你写明「返回的引用能活多久」；等签名补上生命周期参数，才会进一步报 E0515（不能返回局部变量的引用）。两个错误指向同一件事：`s` 一离开函数就没了。
 
 C/C++ 里这是能编译但危险的写法；Rust 直接禁止。想返回数据，就返回**拥有所有权的值**：
 
@@ -121,11 +123,23 @@ fn main() {
 
 <Quiz no="18-2" q="关于只读借用，哪些说法正确？" :options='["可以有任意多个 &T 同时存在", "引用离开作用域会释放堆数据", "&T 是 Copy，&mut T 不是", "函数只读字符串时参数优先写 &str"]' answer="0,2,3" multi="true" explain="释放堆数据是所有者的职责，借用不负责 —— 这正是借用不会 double free 的原因。" />
 
-<Quiz no="18-3" q="`fn f() -&gt; &String { let s = String::from(&quot;hi&quot;); &s }` 会？" :options='["正常运行", "报 E0515：不能返回局部变量的引用", "自动延长 s 的寿命", "编译通过但输出乱码"]' answer="1" explain="编译器禁止悬空引用；改成返回 String 把所有权交出去。" />
+<Quiz no="18-3" q="`fn f() -&gt; &String { let s = String::from(&quot;hi&quot;); &s }` 会？" :options='["正常运行", "报 E0106：返回类型缺少生命周期标注", "自动延长 s 的寿命", "编译通过但输出乱码"]' answer="1" explain="编译器先因缺少生命周期标注拒绝；补上标注后会报 E0515。改成返回 String 把所有权交出去。" />
 
-<FillBlank tpl="fn total(nums: &amp;___&lt;i32&gt;) -&gt; i32 {\n    nums.iter().sum()\n}" answers="[i32]" hint="参数类型要能同时接数组和 Vec 的一段借用。" explain="完整类型是 &amp;[i32]，即 i32 切片。" />
+<FillBlank tpl="fn total(nums: &amp;___) -&gt; i32 {\n    nums.iter().sum()\n}" answers="[i32]" hint="参数类型要能同时接数组和 Vec 的一段借用。" explain="完整类型是 &amp;[i32]，即 i32 切片。" />
 
-<Exercise title="把所有权版本改成借用版本" task="下面代码编译不过。请在不删除任何输出的前提下，把 `take` 改成只读借用版本；再写一个 `fn first_word(s: &str) -&gt; &str` 返回第一个空格前的单词（找不到则返回整个 s）。" hints='["参数改 &amp;String 或更通用的 &amp;str，调用处加 &amp;", "first_word 可用 find( 空格 ) 或 split_whitespace", "返回切片时注意它借用自参数 s"]' solution="fn take(s: &amp;str) { println!(&quot;{}&quot;, s); }\n\nfn first_word(s: &amp;str) -&gt; &amp;str {\n    match s.find(' ') {\n        Some(i) =&gt; &amp;s[..i],\n        None =&gt; s,\n    }\n}\n\nfn main() {\n    let s = String::from(&quot;hello rust&quot;);\n    take(&amp;s);\n    println!(&quot;{} {}&quot;, first_word(&amp;s), s);\n}" explain="返回的 &amp;str 借用自参数，调用方 s 仍是所有者 —— 这就是零拷贝解析的基础。" />
+下面这段故意编译不过，请保留两次输出：
+
+```rust
+fn take(s: String) { println!("{}", s); }
+
+fn main() {
+    let a = String::from("hi");
+    take(a);
+    println!("{}", a);   // ❌ borrow of moved value
+}
+```
+
+<Exercise title="把所有权版本改成借用版本" task="上面这段代码编译不过。请在不删除任何输出的前提下，把 `take` 改成只读借用版本；再写一个 `fn first_word(s: &str) -&gt; &str` 返回第一个空格前的单词（找不到则返回整个 s）。" hints='["参数改 &amp;String 或更通用的 &amp;str，调用处加 &amp;", "first_word 可用 find( 空格 ) 或 split_whitespace", "返回切片时注意它借用自参数 s"]' solution="fn take(s: &amp;str) { println!(&quot;{}&quot;, s); }\n\nfn first_word(s: &amp;str) -&gt; &amp;str {\n    match s.find(' ') {\n        Some(i) =&gt; &amp;s[..i],\n        None =&gt; s,\n    }\n}\n\nfn main() {\n    let s = String::from(&quot;hello rust&quot;);\n    take(&amp;s);\n    println!(&quot;{} {}&quot;, first_word(&amp;s), s);\n}" explain="返回的 &amp;str 借用自参数，调用方 s 仍是所有者 —— 这就是零拷贝解析的基础。" />
 
 把这一讲的核心规则压成一页，复习时先看这张卡，下面的「常见坑」再逐条对照：
 
@@ -137,8 +151,8 @@ fn main() {
 | --- | --- |
 | 以为 `&T` 会释放数据 | 只有所有者离开作用域才 drop |
 | 参数写死 `&String` 导致调用不便 | 改 `&str` / `&[T]` |
-| 返回局部变量引用 E0515 | 返回拥有所有权的值 |
-| 持有切片时想修改原集合 | 先结束借用（用完再改）， or 用索引重新取 |
+| 返回局部变量引用（E0106 / E0515） | 返回拥有所有权的值 |
+| 持有切片时想修改原集合 | 先结束借用（用完再改），或用索引重新取 |
 | 满屏 `*` | 方法调用会自动解引用，多数情况不用写 |
 
 ## 小结
@@ -146,7 +160,7 @@ fn main() {
 - 借用 = 用 `&` 取得临时访问权，**不转移所有权、不负责释放**。
 - 任意多个 `&T` 可共存；`&T` 自身是 Copy。
 - 只读参数优先 `&str` / `&[T]`，靠 Deref 强制转换接更多调用方。
-- 引用必须始终有效，悬空引用在编译期被拦（E0515）。
+- 引用必须始终有效，悬空引用在编译期被拦（缺标注时先报 E0106，写明生命周期后报 E0515）。
 - 切片是「指针 + 长度」的胖指针引用，[第 20 讲](/core/slices.md) 深入。
 
 <CheckList id="borrow-check" title="学完本节，你应该能…" :items='["说出两条借用规则", "解释为什么多个 &T 可以共存", "写出接收 &str 而非 &String 的函数", "说明为什么不能返回局部变量的引用", "看懂切片是一种胖指针引用"]' />

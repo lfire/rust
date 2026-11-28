@@ -3,7 +3,7 @@ title: 第 54 讲 · 用 PyO3 写 Python 扩展
 description: 把 Rust 函数与 struct 暴露成 Python 模块，理解 FFI 的边界与类型映射。
 ---
 
-<StageHeader stage="L5 · 第 54 讲" level="★★★★☆" time="80 分钟" goal="能给 Python 写一个 Rust 加速模块" prereq="L3 全部" />
+<StageHeader stage="L5 · 第 54 讲" level="★★★★☆" time="约 80 分钟" goal="能给 Python 写一个 Rust 加速模块" prereq="L3 全部" />
 
 # 第 54 讲 · 用 PyO3 写 Python 扩展
 
@@ -79,6 +79,8 @@ python -c "import fast_kv; print(fast_kv.sum_of_squares([1,2,3]))"   # 14
 
 `#[pyfunction]` 与 `#[pymodule]` 是**属性宏**：它们在编译期生成一堆胶水代码，负责把 Python 的 `PyObject` 转成 Rust 的 `Vec<i64>`，再把 `i64` 转回 Python 对象。
 
+> 下面这块 `#[pymodule] fn fast_kv` 是上一节的**完整替换版**（把 `sum_of_squares` 与 `KvStore` 注册进同一个模块），不要和前面的版本同时放进一个文件。
+
 ## 把 struct 变成 Python 类
 
 ```rust
@@ -127,7 +129,7 @@ import fast_kv
 s = fast_kv.KvStore()
 s.set("lang", "rust")
 print(s.get("lang"))       # rust
-print(len(s))              # 需要 __len__ 才支持；这里用 s.len()
+print(s.len())             # KvStore 暴露的是 Rust 方法 len()，不是 Python 的 __len__
 print(s)                   # KvStore(1 items)
 s.get("missing")           # 抛出 KeyError: missing
 ```
@@ -170,6 +172,6 @@ fn heavy(py: Python<'_>, nums: Vec<i64>) -> i64 {
 - 用 `rayon` 在 `allow_threads` 里做并行计算，对比单线程版。
 - 试试 `napi-rs`（Node.js）或 `wasm-bindgen`（浏览器），体会同一套 FFI 思路在不同宿主上的差异。
 
-<CheckList id="pyo3-check" title="验收清单" :items='["maturin develop 能成功构建安装", "Python 能调用 Rust 函数与类方法", "错误映射成了合适的 Python 异常", "知道 GIL 释放期间的约束"]' />
+<CheckList id="pyo3-check" title="验收清单" :items='["maturin develop 能成功构建安装", "Python 能调用 Rust 函数与类方法", "错误映射成了合适的 Python 异常", "知道 GIL 释放期间的约束", "跑通信号：Python 里 import 这个模块并调用 Rust 函数能拿到正确结果"]' />
 
-[下一讲：第 55 讲 KV 第 4 步 大重构与 Pub/Sub →](/projects/kv/4-refactor.md) · [回到 66 讲完整目录 →](/guide/curriculum.md)
+[上一讲：第 53 讲 →](/projects/ffi.md) · [下一讲：第 55 讲 KV 第 4 步 大重构与 Pub/Sub →](/projects/kv/4-refactor.md) · [回到 66 讲完整目录 →](/guide/curriculum.md)

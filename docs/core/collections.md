@@ -3,7 +3,7 @@ title: 第 26 讲 · 集合容器 Vec 与 HashMap
 description: Vec 的容量与扩容、HashMap 的哈希布局与 entry API，以及按场景选容器。
 ---
 
-<StageHeader stage="L3 · 第 26 讲" level="★★★☆☆" time="25 分钟" goal="能选对容器并避开扩容与索引的常见坑" prereq="第 25 讲 模式匹配进阶 / 第 20 讲 切片" />
+<StageHeader stage="L3 · 第 26 讲" level="★★★☆☆" time="约 70 分钟" goal="能选对容器并避开扩容与索引的常见坑" prereq="第 25 讲 模式匹配进阶 / 第 20 讲 切片" />
 
 # 第 26 讲 · 集合容器 `Vec` 与 `HashMap`
 
@@ -131,7 +131,7 @@ m.insert(Key { ns: "a".into(), id: 1 }, 10);
 | `or_insert_with(|| ...)` | 默认值构造昂贵时才算 |
 | `and_modify(|v| ...).or_insert(v)` | 存在则改、不存在则插 |
 
-<Callout type="tip" title="为什么 get 要用 &str 查 String 键" text="`HashMap<String, i32>` 可以用 `scores.get(&quot;小明&quot;)` 查，因为 `String: Borrow&lt;str&gt;`。这个设计让查询不必为了比较而临时构造一个 String。" />
+<Callout type="tip" title="为什么 get 要用 &str 查 String 键" text="`HashMap&lt;String, i32&gt;` 可以直接用 `scores.get(&quot;小明&quot;)` 查 —— 键是 `String`，查询却传 `&amp;str`，不必为了比较临时构造一个 `String`。这背后是 `Borrow&lt;str&gt;`（第 28 讲展开）。" />
 
 ## 三、按场景选容器
 

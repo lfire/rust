@@ -3,7 +3,7 @@ title: 阶段过渡 · 所有权初体验
 description: L2 与 L3 之间不计入 66 讲编号的过渡页：在深入规则之前，先用可交互实验台建立对「移动」「借用」「作用域」的直觉。
 ---
 
-<StageHeader stage="L2 → L3 · 阶段过渡" level="★★★☆☆" time="18 分钟" goal="看见现象、说得出直觉，暂时不背规则" prereq="变量 / 函数 / 栈与堆" />
+<StageHeader stage="L2 → L3 · 阶段过渡" level="★★★☆☆" time="约 25 分钟（可选过渡页）" goal="看见现象、说得出直觉，暂时不背规则" prereq="变量 / 函数 / 栈与堆" />
 
 # 阶段过渡 · 所有权初体验
 
@@ -12,15 +12,19 @@ description: L2 与 L3 之间不计入 66 讲编号的过渡页：在深入规�
 ## 现象一：同样一句赋值，结果不同
 
 ```rust
-let a = 5;
-let b = a;
-println!("{} {}", a, b);   // ✅ 5 5
+fn main() {
+    let a = 5;
+    let b = a;
+    println!("{} {}", a, b);   // ✅ 5 5
+}
 ```
 
 ```rust
-let a = String::from("hi");
-let b = a;
-println!("{} {}", a, b);   // ❌ 编译不过
+fn main() {
+    let a = String::from("hi");
+    let b = a;
+    println!("{} {}", a, b);   // ❌ 编译不过：a 已被移动
+}
 ```
 
 第二段的报错是 `borrow of moved value: a`。为什么？
@@ -110,14 +114,22 @@ fn main() {
 }
 ```
 
-<Predict no="A-3" q="上面这段能编译吗？输出什么？" :options='["能，输出 Rust 4", "不能：name 的所有权已被移动", "能，但输出为空", "能编译，运行时 panic"]' answer="0" output="Rust 4" explain="传给 length 的是 &name（借用），函数结束后 name 依然属于 main。" />
+<Predict no="A-3" q="把 `&amp;name` 借给 `length` 之后，上面这段能编译吗？输出什么？" :options='["能，输出 Rust 4", "不能：name 的所有权已被移动", "能，但输出为空", "能编译，运行时 panic"]' answer="0" output="Rust 4" explain="传给 length 的是 &name（借用），函数结束后 name 依然属于 main。" />
 
-<Exercise title="修好一段代码" task="下面代码编译不过。请在不删除任何输出的前提下，用两种方式分别修好它：1. 用 clone；2. 改成借用。" hints='["报错是 borrow of moved value", "2. 需要把函数参数改成引用类型，调用处加 &"]' solution="// 方式一：clone\nfn main() {\n    let a = String::from(&quot;hi&quot;);\n    let b = a.clone();\n    println!(&quot;{} {}&quot;, a, b);\n}\n\n// 方式二：借用\nfn show(s: &String) { println!(&quot;{}&quot;, s); }\nfn main() {\n    let a = String::from(&quot;hi&quot;);\n    show(&a);\n    println!(&quot;{}&quot;, a);\n}" explain="方式一多一份数据，方式二零拷贝 —— L3 会讲什么时候该选哪个。" />
+```rust
+fn main() {
+    let a = String::from("hi");
+    let b = a;
+    println!("{} {}", a, b);   // ❌ borrow of moved value: `a`
+}
+```
+
+<Exercise title="修好一段代码" task="上面这段代码编译不过。请在不删除任何输出的前提下，用两种方式分别修好它：1. 用 clone；2. 改成借用。" hints='["报错是 borrow of moved value", "2. 需要把函数参数改成引用类型，调用处加 &"]' solution="fn show(s: &String) { println!(&quot;{}&quot;, s); }\n\nfn main() {\n    // 方式一：clone，多一份数据\n    let a = String::from(&quot;hi&quot;);\n    let b = a.clone();\n    println!(&quot;{} {}&quot;, a, b);\n\n    // 方式二：借用，零拷贝\n    let name = String::from(&quot;hi&quot;);\n    show(&name);\n    println!(&quot;{}&quot;, name);\n}" explain="方式一多一份数据，方式二零拷贝 —— L3 会讲什么时候该选哪个。" />
 
 ## 小结与预告
 
-<CheckList id="ownership-first-check" title="进入 L3 之前" :items='["我能解释为什么 String 赋值后原变量失效", "我知道 clone 是显式且昂贵的拷贝", "我知道 & 是借用、不抢所有权", "我知道值在作用域结束时自动释放", "我能在实验台里找到「借用冲突」那一步的报错"]' />
+<CheckList id="ownership-first-check" title="进入 L3 之前" :items='["我能解释为什么 String 赋值后原变量失效", "能说出 clone 为什么是显式且昂贵的拷贝", "能说清借用符号为什么不抢所有权", "能指出一段代码里值在哪一行被释放", "我能在实验台里找到「借用冲突」那一步的报错"]' />
 
 下一阶段是本教程最核心的部分。我们会把这四句话拆开，逐条配上规则、报错解读和练习：**[阶段三 · 核心机制 →](/core/index.md)**
 
-[直接进入第 16 讲：所有权与 Move →](/core/ownership.md)
+[上一讲：第 15 讲 →](/basics/capstone.md) · [直接进入第 16 讲：所有权与 Move →](/core/ownership.md)

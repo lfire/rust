@@ -3,9 +3,11 @@ title: 第 49 讲 · SQL / CSV 数据工具
 description: 用一套查询 AST 适配 CSV、JSON、内存表多种数据源，体会「一鱼多吃」的抽象。
 ---
 
-<StageHeader stage="L5 · 第 49 讲" level="★★★☆☆" time="80 分钟" goal="理解用枚举 + trait 做数据源抽象" prereq="L3 enum / trait / 迭代器" />
+<StageHeader stage="L5 · 第 49 讲" level="★★★☆☆" time="约 80 分钟" goal="理解用枚举 + trait 做数据源抽象" prereq="L3 enum / trait / 迭代器" />
 
 # 第 49 讲 · SQL / CSV 数据工具
+
+<Callout type="note" title="本讲是设计推演，解析器是教具" text="手写 SQL 解析器只是为了让「AST → 执行器 → 数据源」这条分层看得见，它处理不了引号、括号与 AND/OR，代码也不要求拼成可运行工程。重点掌握「中间表示让语法与存储各自独立演化」这个思路，并知道生产里该换成 sqlparser + datafusion（[第 50 讲](/projects/data-engineering.md) 会真的用）。验收清单按「能不能讲清分层」来勾。" />
 
 **场景**：一份数据可能来自 CSV、JSON，也可能来自数据库，但用户只想写一句 `SELECT name WHERE score > 60`。原教材把这个思路叫「一鱼多吃」：**把查询解析成统一的中间表示（AST），再交给不同的数据源执行**。
 
@@ -203,7 +205,7 @@ fn main() -> anyhow::Result<()> {
 
 <Predict no="49-3" q="给 execute 传一个实现了 DataSource 的新类型，需要改 execute 本身吗？" :options='["需要，得加一个 match 分支", "不需要，泛型 T: DataSource 已经覆盖所有实现", "需要重写 parse", "只有 CSV 类型能传"]' answer="1" output="不需要" explain="泛型约束按能力而非具体类型工作，这正是 trait 抽象的意义。" />
 
-<Exercise title="加一个 AND 条件" task="给 Expr 增加 `And(Box&lt;Expr&gt;, Box&lt;Expr&gt;)` 变体，并在 eval_cond 里实现；顺手让解析器支持用 AND 连接的两个比较（提示：先按 AND 切分再递归解析）。" hints='["match 里加一个分支调用两次 eval_cond", "解析时按 AND 关键字切分成两段", "把单段比较的解析抽成一个小函数便于复用"]' solution="fn parse_cond(s: &str) -&gt; Option&lt;Expr&gt; { /* 解析 col &gt; 数字 */ }\n\n// 组合\nlet parts: Vec&lt;&amp;str&gt; = cond.split(&quot; AND &quot;).collect();\nfilter = match parts.len() {\n    1 =&gt; parse_cond(parts[0]),\n    2 =&gt; Some(Expr::And(\n        Box::new(parse_cond(parts[0])?),\n        Box::new(parse_cond(parts[1])?),\n    )),\n    _ =&gt; None,\n};" explain="把「解析一个条件」抽成函数，组合逻辑就变成纯结构拼装 —— 这叫组合子思想。" />
+<Exercise title="加一个 AND 条件" task="给 Expr 增加 `And(Box&lt;Expr&gt;, Box&lt;Expr&gt;)` 变体，并在 eval_cond 里实现；顺手让解析器支持用 AND 连接的两个比较（提示：先按 AND 切分再递归解析）。" hints='["match 里加一个分支调用两次 eval_cond", "解析时按 AND 关键字切分成两段", "把单段比较的解析抽成一个小函数便于复用"]' solution="// 1) 给 Expr 加变体：And(Box&lt;Expr&gt;, Box&lt;Expr&gt;)\n// 2) eval_cond 里补分支（正文签名是 eval_cond(row: &amp;Value, e: &amp;Expr) -&gt; bool）\nExpr::And(a, b) =&gt; eval_cond(row, a) &amp;&amp; eval_cond(row, b),\n\n// 3) 把单段比较抽成函数，返回的仍是正文的 Expr::Gt(Box, Box)\nfn parse_cond(s: &amp;str) -&gt; anyhow::Result&lt;Expr&gt; {\n    let (col, rhs) = s.split_once(&quot; &gt; &quot;)\n        .ok_or_else(|| anyhow::anyhow!(&quot;条件格式应为 col &gt; 数字&quot;))?;\n    Ok(Expr::Gt(\n        Box::new(Expr::Col(col.trim().to_string())),\n        Box::new(Expr::Lit(rhs.trim().to_string())),\n    ))\n}\n\n// 4) 解析 WHERE 时先按 AND 切分，再递归拼装（放进 parse() 里，函数返回 anyhow::Result&lt;Query&gt;）\nlet parts: Vec&lt;&amp;str&gt; = cond.split(&quot; AND &quot;).collect();\nfilter = match parts.len() {\n    1 =&gt; Some(parse_cond(parts[0])?),\n    2 =&gt; Some(Expr::And(\n        Box::new(parse_cond(parts[0])?),\n        Box::new(parse_cond(parts[1])?),\n    )),\n    _ =&gt; anyhow::bail!(&quot;教学解析器只支持一个 AND&quot;),\n};" explain="把「解析一个条件」抽成函数，组合逻辑就变成纯结构拼装 —— 这叫组合子思想。" />
 
 ## 不用手写解析器：Nom 组合子
 
@@ -250,6 +252,6 @@ fn hex_color(input: &str) -> IResult<&str, Color> {
 - 加聚合：`SELECT count(*) , avg(score)`，体会执行器从「逐行」升级到「分组」。
 - 用 `datafusion` 跑同一份 CSV，比较手写执行器与列式引擎的性能差距。
 
-<CheckList id="sql-check" title="验收清单" :items='["能解析并执行一条带 WHERE 与 LIMIT 的查询", "CSV 与内存表复用同一个 execute", "理解 Box 在递归 AST 中的作用", "知道真实项目该用哪些 crate"]' />
+<CheckList id="sql-check" title="验收清单" :items='["能解析并执行一条带 WHERE 与 LIMIT 的查询", "CSV 与内存表复用同一个 execute", "能说清递归 AST 为什么需要 Box", "知道真实项目该用哪些 crate", "跑通信号：能说清为什么解析成 AST 后新增数据源不用改执行器，并举出教学解析器不能用于生产的两个理由"]' />
 
-[下一个项目：第 50 讲 数据工程 →](/projects/data-engineering.md)
+[上一讲：第 48 讲 →](/projects/network-advanced.md) · [下一个项目：第 50 讲 数据工程 →](/projects/data-engineering.md)

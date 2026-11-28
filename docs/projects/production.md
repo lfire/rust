@@ -3,7 +3,7 @@ title: 第 57 讲 · 软件架构、生态与持续精进
 description: F 类收尾：仓库与文档、特性管理、架构四层次、质量属性与上线清单，外加 crate 生态选型；也是进入 58–66 讲新宿主场景前的阶段性复盘。
 ---
 
-<StageHeader stage="L5 · 第 57 讲" level="★★★★★" time="70 分钟" goal="能说清生产级项目的要素、会选 crate、知道接下来怎么进阶" prereq="第 56 讲 KV 第 5 步 生产化" />
+<StageHeader stage="L5 · 第 57 讲" level="★★★★★" time="约 70 分钟" goal="能说清生产级项目的要素、会选 crate、知道接下来怎么进阶" prereq="第 56 讲 KV 第 5 步 生产化" />
 
 # 第 57 讲 · 软件架构、生态与持续精进
 
@@ -115,6 +115,19 @@ fn record_latency(_: std::time::Duration) {}
 
 <Callout type="idea" title="Rust 怎么帮架构落地" text="很多团队的「架构规则」靠文档和 code review 维持，容易被绕过。Rust 可以用模块可见性（`pub(crate)`）、trait 边界、类型系统把一部分规则变成**编译期约束** —— 比如让网络层根本拿不到 Storage 的具体类型，就只能走 trait。" />
 
+### 把不变量交给类型
+
+高级 Rust 代码有个共同特征：**能用类型系统排除的错误，不留给运行时检查**。四种反复出现在标准库与成熟 crate 里的模式：
+
+| 模式 | 写法 | 排除什么错误 |
+| --- | --- | --- |
+| Newtype | `struct UserId(u64);` | 把订单 id 传给需要用户 id 的接口（[第 28 讲](/core/traits.md) 的孤儿规则也用它绕开） |
+| 类型状态 | `Conn<Disconnected>` / `Conn<Ready>`，`send` 只在 `Ready` 上实现 | 未握手就发数据；状态用 `PhantomData` 标记（[第 29 讲](/core/generics.md)） |
+| RAII 守卫 | `MutexGuard`、事务对象实现 `Drop` | 忘记解锁、忘记提交或回滚（[第 17](/core/copy-drop.md)、[33](/concurrency/shared-state.md)、[50](/projects/data-engineering.md) 讲） |
+| Sealed trait | 私有模块里定义 `pub trait Sealed`，公开 trait 继承它 | 下游 crate 擅自实现本 crate 的 trait，破坏兼容性假设 |
+
+共同点是**让非法状态根本构造不出来**：不是写 `if !ready { panic!() }`，而是让 `Conn<Disconnected>` 压根没有 `send` 方法。写库时优先想「能不能让调用方编译不过」，而不是「运行时报错说得更清楚」。
+
 把刚才四个层次铺成一个可点击的分层图。点任意模块，看它的职责、选型和失败时怎么处理：
 
 <ArchBlueprint title="一个 Rust 服务的分层骨架" caption="结构决定分几块，决策决定哪条边界不许被绕过；Rust 用模块可见性和 trait 把后者变成编译期约束。" :layers='[{"name":"接入层 · HTTP / gRPC","note":"只负责协议与鉴权，不碰存储","protocol":"请求 DTO → 领域命令","items":[{"label":"Router","sub":"axum / tonic","detail":"把 URL 与方法映射到 handler，统一做参数校验、超时与限流。失败时返回结构化错误，不把底层异常透传给调用方。","tone":"blue"},{"label":"Middleware","sub":"tower Layer","detail":"日志、追踪、认证、重试等横切关注点。用 Service + Layer 组合，保证每一层都能单独测试。","tone":"green"}]},{"name":"领域层 · Service","note":"唯一被允许做业务决策的地方","protocol":"trait 边界 → 仓储接口","items":[{"label":"Command Handler","sub":"纯业务逻辑","detail":"接收领域命令，编排流程并返回领域结果。这里不出现 SQL、不出现 HTTP 状态码，方便脱离 IO 做单元测试。","tone":"orange"},{"label":"Storage trait","sub":"依赖倒置","detail":"用 trait 声明「需要什么能力」而非「用哪个数据库」。内存实现用于测试，生产实现可换成 Postgres 或 KV 引擎。","tone":"purple"}]},{"name":"基础设施层 · IO","note":"实现上层声明的 trait","protocol":"连接池 / 配置 / 指标","items":[{"label":"Repository","sub":"sqlx / deadpool","detail":"把领域对象映射到持久化结构，连接放进池里复用。错误在这一层转成领域错误，附带上下文但不泄漏实现细节。","tone":"blue"},{"label":"Observability","sub":"tracing / metrics","detail":"跨层传递 span，把一次请求的完整链路串起来。指标与日志统一出口，避免每个模块各写一套。","tone":"green"}]}]' />
@@ -132,6 +145,17 @@ fn record_latency(_: std::time::Duration) {}
 | 可观测 | 出问题时能定位 | `tracing` / `metrics` / OpenTelemetry |
 | 安全 | 依赖漏洞、不安全代码 | `cargo audit` / `cargo deny` / 审查 `unsafe` |
 | 可维护 | 改动成本 | `cargo clippy` / 模块边界 / ADR |
+
+### 先定位，再动手
+
+工具清单不等于优化方法。一次可靠的性能改进固定走四步，跳过任何一步都容易优化错地方：
+
+1. **建立基线**：用 `criterion` 跑出可重复的耗时 / 吞吐，固定机器、输入与 `--release` 构建 profile。
+2. **定位热点**：`perf` / `flamegraph` / `tokio-console` 看时间花在哪 —— 计算、锁竞争、内存分配，还是等待 IO。[第 56 讲](/projects/kv/5-production.md) 压测里的 `Arc<Mutex<Service>>` 全局串行点就是这样找出来的。
+3. **只改一处**：按热点选手段 —— 分配多就复用缓冲或 `with_capacity`，锁竞争就按 key 分片，边界拷贝多就批量传（[第 59 讲](/projects/frontend/wasm-practice.md)），计算密集就考虑并行或 `spawn_blocking`。
+4. **复测并守住**：再跑一遍基线，把结果写进 CI 的回归阈值；没有数据支撑的「更快」不算优化。
+
+三类常见伪优化：没测就换数据结构、把同步代码改成 `unsafe`、只优化单次调用却忽略跨边界拷贝。Rust 的零成本抽象意味着**写法清晰不等于慢**，先让代码正确，再让数据说话。
 
 ```bash
 cargo install cargo-audit cargo-deny cargo-flamegraph
@@ -249,6 +273,6 @@ cargo tree -d                      # 找出重复依赖
 
 <Callout type="tip" title="怎么继续" text="建议先读 [Rust × 前端场景总览](/projects/frontend/) 建立宿主边界的直觉，再按 58 → 66 顺序走；如果暂时用不到前端，也可以直接跳到 [第 64 讲 gRPC 微服务](/projects/grpc.md) 或 [第 66 讲 嵌入式与图形](/projects/embedded.md)，后续内容不依赖你先做完整套前端项目。" />
 
-<CheckList id="production-check" title="本讲验收" :items='["我能说出一个 Rust 项目从仓库到上线的完整要素", "我理解架构四层次，知道如何用类型系统落实架构规则", "我能用选型六问评估一个 crate 并说清理由", "我知道 58–66 讲分别换到了哪些宿主", "我知道 66 讲之后按什么方向继续精进"]' />
+<CheckList id="production-check" title="本讲验收" :items='["我能说出一个 Rust 项目从仓库到上线的完整要素", "能说出架构四层次，并举一个用类型系统落实规则的例子", "我能用选型六问评估一个 crate 并说清理由", "能说出 58–66 讲分别换到了哪些宿主", "能列出 66 讲之后自己的三条精进路径", "跑通信号：能用选型六问评估一个 crate，并写出一份含四节的 ADR"]' />
 
 [上一讲：KV 第 5 步 生产化 →](/projects/kv/5-production.md) · [下一讲：第 58 讲 WASM 工具链 →](/projects/frontend/wasm.md) · [回到 66 讲完整目录 →](/guide/curriculum.md)

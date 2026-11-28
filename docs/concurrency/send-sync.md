@@ -3,7 +3,7 @@ title: 第 31 讲 · 并发为什么难：数据竞争与 Send/Sync
 description: 数据竞争三要素、内存可见性、Send 与 Sync 的精确定义与自动推导，以及 thread::spawn 的 'static bound。
 ---
 
-<StageHeader stage="L4 · 第 31 讲" level="★★★☆☆" time="28 分钟" goal="能说清数据竞争的成因并用 Send/Sync 判断跨线程安全性" prereq="第 30 讲 闭包与迭代器" />
+<StageHeader stage="L4 · 第 31 讲" level="★★★☆☆" time="约 60 分钟" goal="能说清数据竞争的成因并用 Send/Sync 判断跨线程安全性" prereq="第 30 讲 闭包与迭代器" />
 
 # 第 31 讲 · 并发为什么难：数据竞争与 Send/Sync
 
@@ -21,7 +21,7 @@ description: 数据竞争三要素、内存可见性、Send 与 Sync 的精确�
 2. 其中**至少有一次是写**；
 3. **没有同步机制**规定先后顺序。
 
-```rust
+```text
 // 概念示意：两个线程同时给计数器 +1
 // 每个 "+1" 实际是 读 → 加一 → 写回 三步
 线程 A: 读 0            → 算 1      → 写 1
@@ -69,7 +69,7 @@ struct Handle { ptr: *mut u8 }                 // ❌ 裸指针，两者都没�
 | --- | --- | --- | --- |
 | `i32` / `bool` / `String` / `Vec<T>` | ✅ | ✅ | 无共享可变状态（T 满足条件时） |
 | `Box<T>` / `Option<T>` | ✅ | ✅ | 跟随 T |
-| `&T` | 需要 `T: Sync` | ✅ | 共享只读引用安全 |
+| `&T` | 需要 `T: Sync` | 需要 `T: Sync` | `&T` 要跨线程共享，T 本身必须可共享 |
 | `&mut T` | 需要 `T: Send` | 需要 `T: Send` | 独占引用可以转移 |
 | `Rc<T>` | ❌ | ❌ | 计数是普通整数，并发增减会错 |
 | `RefCell<T>` / `Cell<T>` | ✅ | ❌ | 内部可变性没有同步 |
@@ -77,11 +77,11 @@ struct Handle { ptr: *mut u8 }                 // ❌ 裸指针，两者都没�
 | `Arc<T>` | 需 `T: Send + Sync` | 同左 | 原子计数 |
 | `Mutex<T>` | 需 `T: Send` | 需 `T: Send` | 锁提供同步 |
 
-<Callout type="idea" title="RefCell 为什么 Send 但不 Sync" text="把它**整个搬**到另一个线程是安全的（只有那一个线程能碰它）；但让两个线程同时持有 `&RefCell<T>` 就危险了，因为双方都能通过 `borrow_mut()` 改内部值，而运行时借用计数不是原子的。这组区别正好说明两个 trait 是独立的能力。" />
+<Callout type="idea" title="RefCell 为什么 Send 但不 Sync" text="把它**整个搬**到另一个线程是安全的（只有那一个线程能碰它）；但让两个线程同时持有 `&RefCell&lt;T&gt;` 就危险了，因为双方都能通过 `borrow_mut()` 改内部值，而运行时借用计数不是原子的。这组区别正好说明两个 trait 是独立的能力。" />
 
 ## 三、`thread::spawn` 的两个约束
 
-```rust
+```text
 pub fn spawn<F, T>(f: F) -> JoinHandle<T>
 where
     F: FnOnce() -> T + Send + 'static,
@@ -105,7 +105,7 @@ fn main() {
 }
 ```
 
-<Predict no="31-1" q="把 `Rc&lt;Vec&lt;i32&gt;&gt;` 用 move 送进 `thread::spawn`，会？" :options='["正常运行", "编译失败：Rc 不是 Send", "能编译但计数偶尔出错", "运行时 panic"]' answer="1" output="error[E0277]: `Rc<Vec<i32>>` cannot be sent between threads safely" explain="move 只解决生命周期，不解决线程安全；Rc 的计数非原子，必须换 Arc。" />
+<Predict no="31-1" q="把 `Rc&lt;Vec&lt;i32&gt;&gt;` 用 move 送进 `thread::spawn`，会？" :options='["正常运行", "编译失败：Rc 不是 Send", "能编译但计数偶尔出错", "运行时 panic"]' answer="1" output="error[E0277]: `Rc&lt;Vec&lt;i32&gt;&gt;` cannot be sent between threads safely" explain="move 只解决生命周期，不解决线程安全；Rc 的计数非原子，必须换 Arc。" />
 
 <CodeTabs title="不安全 → 安全" :tabs='[{"label":"编译不过","code":"let c = Rc::new(RefCell::new(0));\nthread::spawn(move || {\n    *c.borrow_mut() += 1;\n});","note":"Rc 非 Send，RefCell 非 Sync"},{"label":"改成 Arc + Mutex","code":"let c = Arc::new(Mutex::new(0));\nlet c2 = Arc::clone(&c);\nthread::spawn(move || {\n    *c2.lock().unwrap() += 1;\n});","note":"原子计数 + 互斥锁"}]' />
 
@@ -122,7 +122,7 @@ fn main() {
 | **竞态条件**（时序依赖但无数据竞争） | ❌ 需要业务层同步 |
 | **业务逻辑错误** | ❌ 任何语言都保证不了 |
 
-<Callout type="warn" title="无畏并发 ≠ 不会写错并发" text="Rust 消灭的是「数据竞争」这一类内存级错误，不是所有并发 bug。用 `Arc<Mutex<T>>` 之后照样可能加锁顺序不一致导致死锁，或者消息顺序不符合业务预期。类型系统给你的是**底线**，不是全部。" />
+<Callout type="warn" title="无畏并发 ≠ 不会写错并发" text="Rust 消灭的是「数据竞争」这一类内存级错误，不是所有并发 bug。用 `Arc&lt;Mutex&lt;T&gt;&gt;` 之后照样可能加锁顺序不一致导致死锁，或者消息顺序不符合业务预期。类型系统给你的是**底线**，不是全部。" />
 
 <Quiz no="31-2" q="`T: Sync` 等价于下面哪一句？" :options='["T 可以被移到别的线程", "&T 可以被送到别的线程（&T: Send）", "T 一定实现了 Send", "T 不含任何引用"]' answer="1" explain="Sync 说的是引用可共享；把 &T 送进另一个线程正是这种共享。" />
 
@@ -130,7 +130,26 @@ fn main() {
 
 <Quiz no="31-4" q="`thread::spawn` 要求闭包满足 `+ 'static`，主要是为了？" :options='["提升性能", "新线程可能比当前函数活得久，闭包不能借用栈上局部变量", "让闭包只能调用一次", "避免闭包过大"]' answer="1" explain="配合 move 把所有权交进闭包，是满足这个 bound 最常规的做法。" />
 
-<Exercise title="修好并发计数器" task="下面代码有两个问题：用了 `Rc` 且闭包借用了局部变量。请改成 10 个线程各加 1 次、最终输出 10 的版本；再说明如果改成 `Arc<AtomicUsize>` 可以省掉什么。" hints='["Rc 换 Arc，内部还需要内部可变性", "Arc&lt;Mutex&lt;i32&gt;&gt; 或 Arc&lt;AtomicUsize&gt;", "每个线程 clone 一份 Arc，最后 join 全部 handle"]' solution="use std::sync::{Arc, Mutex};\nuse std::thread;\n\nfn main() {\n    let c = Arc::new(Mutex::new(0));\n    let mut handles = vec![];\n    for _ in 0..10 {\n        let c = Arc::clone(&c);\n        handles.push(thread::spawn(move || {\n            *c.lock().unwrap() += 1;\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    println!(&quot;{}&quot;, *c.lock().unwrap());  // 10\n}" explain="AtomicUsize 用一条 fetch_add 完成读改写，可以省掉 Mutex 与显式加锁，但只适用于单变量的原子操作。" />
+下面这段故意编译不过，先读一遍找问题：
+
+```rust
+use std::rc::Rc;
+use std::thread;
+
+fn main() {
+    let c = Rc::new(0);
+    let mut handles = vec![];
+    for _ in 0..10 {
+        let borrowed = &c;                       // 借用了局部变量
+        handles.push(thread::spawn(move || {
+            println!("{}", borrowed);            // ❌ Rc 不能跨线程，借用也活不够久
+        }));
+    }
+    for h in handles { h.join().unwrap(); }
+}
+```
+
+<Exercise title="修好并发计数器" task="上面这段代码有两个问题：用了 `Rc` 且闭包借用了局部变量。请改成 10 个线程各加 1 次、最终输出 10 的版本（`Arc&lt;Mutex&lt;i32&gt;&gt;` 的完整写法第 33 讲会展开，这里先照着参考解法看结构）；再说明如果改成 `Arc&lt;AtomicUsize&gt;` 可以省掉什么。" hints='["Rc 换 Arc，内部还需要内部可变性", "Arc&lt;Mutex&lt;i32&gt;&gt; 或 Arc&lt;AtomicUsize&gt;", "每个线程 clone 一份 Arc，最后 join 全部 handle"]' solution="use std::sync::{Arc, Mutex};\nuse std::thread;\n\nfn main() {\n    let c = Arc::new(Mutex::new(0));\n    let mut handles = vec![];\n    for _ in 0..10 {\n        let c = Arc::clone(&c);\n        handles.push(thread::spawn(move || {\n            *c.lock().unwrap() += 1;\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    println!(&quot;{}&quot;, *c.lock().unwrap());  // 10\n}" explain="AtomicUsize 用一条 fetch_add 完成读改写，可以省掉 Mutex 与显式加锁，但只适用于单变量的原子操作。" />
 
 ## 常见坑
 
