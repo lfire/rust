@@ -161,4 +161,4 @@ async fn handle_stream<S, N>(
 
 架构已经稳了，KV Server 还差最后一步：把它变成一个「能上线、能维护」的项目。
 
-[上一讲：第 54 讲 →](/projects/pyo3.md) · [下一讲：第 56 讲 KV 第 5 步 生产化 →](/projects/kv/5-production.md)
+[上一讲：第 54 讲 →](/projects/pyo3.md) · [下一讲：第 56 讲 KV 第 5 步 生产化 →](/projects/kv/5-production.md) · [KV 贯穿线总览 →](/projects/kv/)

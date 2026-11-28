@@ -82,8 +82,17 @@ edition = "2021"
 
 ## 环境自检
 
-<CheckList id="setup-check" title="开工前打个勾" :items='["rustc --version 能输出版本号", "cargo --version 能输出版本号", "cargo new hello 成功创建了目录", "cargo run 打印出了 Hello, world!", "编辑器装好了 rust-analyzer"]' />
+<CheckList id="setup-check" title="环境自检（动手前先确认）" :items='["rustc --version 能输出版本号", "cargo --version 能输出版本号", "cargo new hello 成功创建了目录", "cargo run 打印出了 Hello, world!", "编辑器装好了 rust-analyzer"]' />
 
 <Exercise title="自己动手" task="用 cargo 新建一个名为 `my-first` 的项目，把 `main.rs` 里打印的文字改成你的名字，再运行一次。" hints='["命令是 cargo new my-first，然后用 cd 进入目录", "字符串写在 println! 的引号里"]' solution="cargo new my-first\ncd my-first\n# 编辑 src/main.rs：\nfn main() {\n    println!(&quot;你好，我是小明&quot;);\n}\ncargo run" explain="改完保存，回到终端执行 cargo run 就能看到新输出。" />
+
+## 小结
+
+- `rustup` 装并切换工具链、`cargo` 管项目与依赖、`rustc` 才是编译器；日常敲的只有 `cargo`。
+- `cargo check` 只做类型检查、最快；`cargo build` 出产物；`cargo run` 编译并真的跑一次。
+- `cargo new` 生成的 `Cargo.toml` 与 `src/main.rs` 就是最小项目；`Cargo.lock` 和 `target/` 要等第一次构建后才出现。
+- 不装环境也能用 Playground 跑基础示例，但带外部依赖的项目必须回到本地 `cargo run`。
+
+<CheckList id="setup-ability" title="学完本节，你具备了什么能力" :items='["能独立用 cargo new 建出一个可运行的 Rust 项目", "能说清 rustup / cargo / rustc 三者分工，知道日常该敲哪条命令", "能按场景选 cargo check 快速验证、或 cargo run 真跑一次", "环境自检没过时，知道该回头查哪一步", "跑通信号：cargo new 之后 cargo run 能在终端打印出改过名字的问候语"]' />
 
 [上一讲：第 01 讲 开篇 →](/guide/opening.md) · [下一讲：第 03 讲 第一行 Rust 代码 →](/guide/hello.md)

@@ -241,7 +241,7 @@ fn main() { println!("{}", User::describe_type()); }   // User
 
 <Callout type="warn" title="别把宏当锤子" text="函数或泛型能简洁表达的，就别写宏。宏难调试、IDE 支持也弱，滥用会让代码难以理解；它真正适合的是消灭重复样板、接受变长参数、给类型批量加能力、以及造 DSL。另外注意 `#[macro_use]` 只会在老代码里遇到，新代码请显式 `use`。" />
 
-<Quiz no="25-3" q="`macro_rules!` 里 `$t:ty` 匹配的是什么？" :options='["一个类型", "一个表达式", "一个标识符", "一条语句"]' answer="0" explain="`ty` 匹配类型；表达式用 `expr`，标识符用 `ident`，语句用 `stmt`。" />
+<Quiz no="25-3" q="【扩展题·可跳过】`macro_rules!` 里 `$t:ty` 匹配的是什么？" :options='["一个类型", "一个表达式", "一个标识符", "一条语句"]' answer="0" explain="`ty` 匹配类型；表达式用 `expr`，标识符用 `ident`，语句用 `stmt`。" />
 
 ## 常见坑
 

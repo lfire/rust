@@ -114,6 +114,29 @@ cargo run -- https://www.rust-lang.org/ -o rust.md
 head -20 rust.md
 ```
 
+## 网络不通也能跑通这一讲
+
+上面用的是 `https://www.rust-lang.org/`。如果你的网络访问不了公网、或站点临时不可达，**别以为是自己的代码写错了** —— 用本地 HTTP 服务把整条链路验证一遍，状态码检查、超时、错误处理与 Markdown 转换一样都练得到：
+
+```bash
+# 终端 A：起一个本地页面（保持运行，不要关）
+mkdir -p /tmp/rust-page
+cat > /tmp/rust-page/index.html <<'EOF'
+<html><head><title>Rust 练习页</title></head>
+<body><h1>本地测试页</h1><p>这里有一个 <a href="/guide">链接</a>。</p></body></html>
+EOF
+cd /tmp/rust-page && python3 -m http.server 8000
+```
+
+```bash
+# 终端 B：回到 scrape-url 项目目录
+cargo run -- http://127.0.0.1:8000/ -o rust.md
+head -20 rust.md
+cargo run -- http://127.0.0.1:8000/nope -o bad.md   # 顺手验证 404 分支
+```
+
+本地页面同样能观察到本讲的跑通信号（生成的 Markdown 里能看到「本地测试页」这个标题和那个链接），而且「404 给出清晰错误而非 panic」这条验收也有了确定的复现方式。等网络恢复再把 URL 换回公网地址对比一次即可 —— **教程要练的是 HTTP 客户端与错误处理，不是能不能连上某个特定网站**。
+
 <Callout type="warn" title="第一次编译会比较慢" text="reqwest 会拉进 TLS、HTTP、编码等一批依赖，首次 `cargo run` 可能要一两分钟。之后增量编译就快了。这是 Rust 项目依赖图较大的正常现象，不是环境坏了。" />
 
 <StepBox title="理解这十来行里藏着的 Rust 特性" :steps='[{"title":"Cargo 管依赖","body":"`[dependencies]` 里写 crate，Cargo 负责下载、版本解析、编译。`features` 按需开启功能。"},{"title":":: 与 .","body":"`reqwest::blocking::Client` 是路径（双冒号），`client.get(url)` 是方法调用（点号）。"},{"title":"类型推导","body":"`let md = ...` 没写类型，编译器从 parse_html 的签名推出是 String。"},{"title":"宏","body":"`println!`、`format!`、`vec!` 都带感叹号，是编译期展开的宏。"},{"title":"错误即值","body":"`?` 把 Err 提前返回，`context` 给错误加人类可读的说明。"}]' />

@@ -197,6 +197,6 @@ fn main() {
 - 多个 impl 块、泛型 impl、derive 是日常建模的标配。
 - 下一讲用 `enum` 表达「几种可能之一」，并引出 `Option` / `Result`。
 
-<CheckList id="struct-impl-check" title="学完本节，你应该能…" :items='["定义三种形态的 struct", "写出 &self / &mut self / self / 关联函数", "解释更新语法为什么会移动", "用字段私有 + getter 保护不变量", "给泛型结构体写 impl"]' />
+<CheckList id="struct-impl-check" title="学完本节，你应该能…" :items='["定义三种形态的 struct", "写出 &self / &mut self / self / 关联函数", "解释更新语法为什么会移动", "用字段私有 + getter 保护不变量", "能说出泛型 impl 里类型参数为什么要写两遍（第 29 讲展开）"]' />
 
 [上一讲：生命周期标注与省略规则 →](/core/lifetime-annotations.md) · [下一讲：enum、Option 与 Result →](/core/enums.md)

@@ -209,7 +209,7 @@ fn main() {
 
 一句话记：**`Deref` 是隐式的、省事的；`AsRef` 是显式的、清楚的**。库代码里优先选 `AsRef`，少一点「类型怎么就变了」的意外。
 
-<Quiz no="28-5" q="想让函数同时接收 `String`、`&String` 和 `&str`，参数约束最合适的是？" :options='["`Display`：只要求能打印", "`AsRef&lt;str&gt;`：三种类型都能借用、不转移所有权", "`Into&lt;String&gt;`：能转成 String（会消耗入参）", "`Deref`：只要求能解引用"]' answer="1" explain="`AsRef&lt;str&gt;` 三者都实现，且只借用不转移所有权。`Into&lt;String&gt;` 会消耗入参，`Display` 与字符串视图无关，`Deref` 不该用作函数约束。" />
+<Quiz no="28-1" q="想让函数同时接收 `String`、`&String` 和 `&str`，参数约束最合适的是？" :options='["`Display`：只要求能打印", "`AsRef&lt;str&gt;`：三种类型都能借用、不转移所有权", "`Into&lt;String&gt;`：能转成 String（会消耗入参）", "`Deref`：只要求能解引用"]' answer="1" explain="`AsRef&lt;str&gt;` 三者都实现，且只借用不转移所有权。`Into&lt;String&gt;` 会消耗入参，`Display` 与字符串视图无关，`Deref` 不该用作函数约束。" />
 
 ## 五、trait 作为接口：为什么 L5 离不开它
 
@@ -224,13 +224,13 @@ fn run<S: Storage>(store: &mut S) {
 
 <Callout type="tip" title="先读能力，再读类型" text="看到 `fn run&lt;S: Storage&gt;`，先理解 `Storage` 规定了哪些方法，函数体就好读了。下一讲会把 `S: Storage` 这种写法完整展开成泛型与 trait bound。" />
 
-<Quiz no="28-1" q="trait 里的「默认方法」作用是？" :options='["强制每个实现都必须重写", "提供可复用的默认行为，实现方可选择覆盖", "让 trait 变成泛型", "自动派生 Debug"]' answer="1" explain="默认方法让 trait 既能定义最小契约，又能提供模板逻辑（如 preview 调用 summarize）。" />
+<Quiz no="28-2" q="trait 里的「默认方法」作用是？" :options='["强制每个实现都必须重写", "提供可复用的默认行为，实现方可选择覆盖", "让 trait 变成泛型", "自动派生 Debug"]' answer="1" explain="默认方法让 trait 既能定义最小契约，又能提供模板逻辑（如 preview 调用 summarize）。" />
 
-<Quiz no="28-2" q="下面哪种实现组合会触发孤儿规则（E0117）？" :options='["给本地 struct 实现本地 trait", "给本地 struct 实现标准库 Display", "给 Vec&lt;T&gt; 实现标准库 Display", "给 Vec&lt;T&gt; 实现本地 trait"]' answer="2" explain="类型与 trait 都来自外部 crate 时不允许；用 newtype 包装可绕过。" />
+<Quiz no="28-3" q="下面哪种实现组合会触发孤儿规则（E0117）？" :options='["给本地 struct 实现本地 trait", "给本地 struct 实现标准库 Display", "给 Vec&lt;T&gt; 实现标准库 Display", "给 Vec&lt;T&gt; 实现本地 trait"]' answer="2" explain="类型与 trait 都来自外部 crate 时不允许；用 newtype 包装可绕过。" />
 
-<Quiz no="28-3" q="关于关联类型 `type Value`，哪个说法正确？" :options='["一个实现只能指定一种具体类型", "调用时才能传入类型参数", "它等价于泛型参数 T，可以任意多个", "只能用于标准库 trait"]' answer="0" explain="关联类型表达「一个实现对应一种值类型」，比泛型参数更贴合 Storage 这类场景。" />
+<Quiz no="28-4" q="关于关联类型 `type Value`，哪个说法正确？" :options='["一个实现只能指定一种具体类型", "调用时才能传入类型参数", "它等价于泛型参数 T，可以任意多个", "只能用于标准库 trait"]' answer="0" explain="关联类型表达「一个实现对应一种值类型」，比泛型参数更贴合 Storage 这类场景。" />
 
-<Predict no="28-4" q="去掉 `#[derive(Debug)]` 后，`println!(&quot;{:?}&quot;, p)` 会怎样？" :options='["正常打印", "编译失败：Point 没实现 Debug", "运行时 panic", "打印类型名"]' answer="1" output="error[E0277]: `Point` doesn't implement `Debug`" explain="格式化占位符 {:?} 要求类型实现 Debug；补上 derive 即可。" />
+<Predict no="28-5" q="去掉 `#[derive(Debug)]` 后，`println!(&quot;{:?}&quot;, p)` 会怎样？" :options='["正常打印", "编译失败：Point 没实现 Debug", "运行时 panic", "打印类型名"]' answer="1" output="error[E0277]: `Point` doesn't implement `Debug`" explain="格式化占位符 {:?} 要求类型实现 Debug；补上 derive 即可。" />
 
 <FillBlank tpl="#[derive(___)]\nstruct Point { x: i32 }" answers="Debug~Clone~Default~PartialEq" hint="想让花括号问号格式能打印这个结构体，需要派生哪个 trait？" explain="填 Debug 最贴合题意；Clone / Default / PartialEq 也是合法派生名。" />
 

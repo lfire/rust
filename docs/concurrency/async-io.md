@@ -212,7 +212,7 @@ fn main() {
 
 <Callout type="warn" title="给写库的人一条建议" text="库函数不要为了「看起来现代」就标 async：一旦标了，所有下游调用方都被迫异步化，还把执行方式绑死在某个 runtime 上。能保持同步的接口就保持同步，让调用方自己决定要不要包进 `spawn_blocking`。另外，trait 里的 `async fn` 自 Rust 1.75 起已经稳定，静态分发场景不再需要 `async_trait` 宏那层过渡方案；但 `dyn Trait` 目前仍不支持异步方法，遇到对象安全需求时那个 crate 还会用到。" />
 
-<Quiz no="38-5" q="同步函数里想执行一个 async 函数，正确做法是？" :options='["直接调用它，Rust 会自动驱动", "建 runtime 后用 block_on 驱动这个 Future", "在同步函数里写 .await", "把函数改成 unsafe"]' answer="1" explain="Future 是惰性的，必须有 executor 轮询；同步函数里没有 .await 上下文，只能用 runtime 的 block_on 作为入口。" />
+<Quiz no="38-5" q="【扩展题·可跳过】同步函数里想执行一个 async 函数，正确做法是？" :options='["直接调用它，Rust 会自动驱动", "建 runtime 后用 block_on 驱动这个 Future", "在同步函数里写 .await", "把函数改成 unsafe"]' answer="1" explain="Future 是惰性的，必须有 executor 轮询；同步函数里没有 .await 上下文，只能用 runtime 的 block_on 作为入口。" />
 
 ## 六、和 L5 项目的连线
 

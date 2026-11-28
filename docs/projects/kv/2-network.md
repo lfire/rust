@@ -161,4 +161,4 @@ async fn main() -> anyhow::Result<()> {
 
 下一步给这条明文连接加 TLS，并把命令式的帧读写循环封装成 Stream / Sink。
 
-[上一讲：第 45 讲 →](/projects/kv/1-memory.md) · [下一讲：第 47 讲 KV 第 3 步 TLS 与异步 →](/projects/kv/3-async.md)
+[上一讲：第 45 讲 →](/projects/kv/1-memory.md) · [下一讲：第 47 讲 KV 第 3 步 TLS 与异步 →](/projects/kv/3-async.md) · [KV 贯穿线总览 →](/projects/kv/)

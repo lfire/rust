@@ -194,4 +194,4 @@ jobs:
 
 走完这五步，你已经完整经历了一个 Rust 服务从「一个 HashMap」到「可上线系统」的全过程。KV Server 这条贯穿线到此收束，下一讲把这些做法抽成通用的工程原则；再往后的 58–66 讲会换到浏览器、边缘节点与裸机这些新宿主。
 
-[上一讲：第 55 讲 →](/projects/kv/4-refactor.md) · [下一讲：第 57 讲 软件架构、生态与持续精进 →](/projects/production.md) · [回到 66 讲完整目录 →](/guide/curriculum.md)
+[上一讲：第 55 讲 →](/projects/kv/4-refactor.md) · [下一讲：第 57 讲 软件架构、生态与持续精进 →](/projects/production.md) · [回到 66 讲完整目录 →](/guide/curriculum.md) · [KV 贯穿线总览 →](/projects/kv/)

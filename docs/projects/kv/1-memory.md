@@ -9,6 +9,8 @@ description: 定义命令模型、Storage 与 CommandService 两个 trait，先�
 
 第一步**不写一行网络代码**。先把「有哪些命令」「数据怎么存」「谁来处理」定义清楚，并用单元测试保证正确。后面四步都会复用这一层的成果。
 
+<Callout type="tip" title="按讲次顺序来的同学，先看一眼贯穿线总览" text="本讲是 KV Server 五步演进的第 1 步。五步共用同一个 workspace，`Cargo.toml`、目录结构与「每步只引入一个新维度」的路线图统一放在 [KV 贯穿线总览](/projects/kv/)，单步页面不再重复贴一遍。请花 5 分钟看一眼总览的「统一的项目结构」再回来 —— 否则本讲验收里的 cargo test 全绿，会不知道该在哪个目录跑。按场景切入的同学也可以直接从这里开始，遇到项目结构问题再回总览。" />
+
 ## 协议定义
 
 原教材用 protobuf 定义命令。教学版先用 Rust 枚举表达同样的结构：
@@ -178,4 +180,4 @@ mod tests {
 
 核心逻辑已经稳固。下一步让它「能被别人调用」：加网络层和协议帧。
 
-[上一讲：第 44 讲 →](/projects/image-server.md) · [下一讲：第 46 讲 KV 第 2 步 网络与协议帧 →](/projects/kv/2-network.md)
+[上一讲：第 44 讲 →](/projects/image-server.md) · [下一讲：第 46 讲 KV 第 2 步 网络与协议帧 →](/projects/kv/2-network.md) · [KV 贯穿线总览 →](/projects/kv/)

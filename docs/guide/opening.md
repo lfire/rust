@@ -185,7 +185,7 @@ let text = std::fs::read_to_string("a.txt");   // Result<String, io::Error>
 
 <Quiz no="01-3" q="本教程把难点最集中的部分安排在哪一阶段？" :options='["L0 导学", "L2 语法", "L3 核心机制（所有权 / 借用 / 生命周期）", "L5 工程实战"]' answer="2" explain="L3 用 15 讲专门打磨所有权体系，是全书最该放慢速度的地方。" />
 
-<Exercise title="跑起第一个程序" task="打开 Rust Playground（点本页开头那个 Hello World 代码块的「在线运行」；本页其余 Rust 块是片段，要放进 fn main 才能跑），把 Hello World 改成打印你的名字；再加一个 `let city = ...`，用 `println!` 的两个占位符同时打印名字和城市。" hints='["字符串写在双引号里", "占位符 {} 的个数要和后面值的个数一致", "println! 末尾的感叹号别漏"]' solution="fn main() {\n    let name = &quot;小明&quot;;\n    let city = &quot;深圳&quot;;\n    println!(&quot;我是 {}，来自 {}&quot;, name, city);\n}" explain="这一讲不要求理解所有权；先把「写代码 → 运行 → 看到输出」这条链路跑通就够了。" />
+<Exercise title="跑起第一个程序" task="打开 Rust Playground（点本页开头那个 Hello World 代码块的「在线运行」；本页其余 Rust 块是片段，要放进 fn main 才能跑），把 Hello World 改成打印你的名字；再加一个 `let city = ...`，用 `println!` 的两个占位符同时打印名字和城市。" hints='["字符串写在双引号里", "占位符 {} 的个数要和后面值的个数一致", "要同时打印两个值，就在引号里写两个 {}，逗号后面按顺序跟 name, city —— 这个写法第 03 讲会细讲，这里先照抄", "println! 末尾的感叹号别漏"]' solution="fn main() {\n    let name = &quot;小明&quot;;\n    let city = &quot;深圳&quot;;\n    println!(&quot;我是 {}，来自 {}&quot;, name, city);\n}" explain="这一讲不要求理解所有权；先把「写代码 → 运行 → 看到输出」这条链路跑通就够了。" />
 
 ## 小结
 

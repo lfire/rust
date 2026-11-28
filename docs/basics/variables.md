@@ -109,7 +109,7 @@ fn main() {
 
 <FillBlank tpl="fn main() {\n    let ___ count = 0;\n    count += 1;\n    println!(&quot;{}&quot;, count);\n}" answers="mut" hint="想想「默认不可变」，要允许修改得加哪个关键字？" explain="let mut count = 0; 之后才能 count += 1。" />
 
-<Exercise title="温度转换" task="声明一个 f64 变量 celsius = 25.0，算出华氏温度 f = celsius * 9.0 / 5.0 + 32.0，并打印出来。" hints='["公式是 celsius * 9.0 / 5.0 + 32.0", "浮点数要写 25.0 而不是 25"]' solution="fn main() {\n    let celsius: f64 = 25.0;\n    let fahrenheit = celsius * 9.0 / 5.0 + 32.0;\n    println!(&quot;{} 摄氏度 = {} 华氏度&quot;, celsius, fahrenheit);\n}" explain="输出 25 摄氏度 = 77 华氏度。" />
+<Exercise title="用遮蔽串起一次输入解析" task="写一个程序，全程只用 let、不用 mut：① 先写 let value = &quot;42&quot;;，再用遮蔽写 let value: i32 = value.parse().unwrap();，接着遮蔽写 let value = value * 2; 并打印，体会同名变量可以换类型；② 把三个分数放进数组 [88, 95, 42]，用下标打印第二个；③ 用元组保存姓名与三个分数之和并打印。" hints='["遮蔽就是再写一次 let；同名的新绑定可以换成完全不同的类型", "parse() 的目标类型要显式写出来：let value: i32 = value.parse().unwrap();，unwrap 这里先照抄", "数组用方括号、下标从 0 开始；元组用圆括号，取第一项写 .0、第二项写 .1"]' solution="fn main() {\n    let value = &quot;42&quot;;\n    let value: i32 = value.parse().unwrap();\n    let value = value * 2;\n    println!(&quot;加倍后：{}&quot;, value);\n\n    let scores = [88, 95, 42];\n    println!(&quot;第二个分数：{}&quot;, scores[1]);\n\n    let report = (&quot;小明&quot;, scores[0] + scores[1] + scores[2]);\n    println!(&quot;{} 的总分：{}&quot;, report.0, report.1);\n}" explain="注意全程没有 mut：每写一次 let 都是一个新绑定，旧绑定只是不再可访问 —— 这正是遮蔽与可变变量的区别。数组和元组则让你第一次把「一组值」当成一个值来用。第 04 讲的温度转换练的是类型标注，这一讲练的是同名重绑定，两件事不要混。" />
 
 ## 小结
 

@@ -196,6 +196,6 @@ fn apply(f: for<'a> fn(&'a str), s: &str) { f(s) }
 - `T: 'static` 是「不含短命引用」的 bound，与 `thread::spawn` 的 `move` 直接相关。
 - 别把所有引用都绑成同一个 `'a`，那会过度约束调用方。
 
-<CheckList id="lifetime-ann-check" title="学完本节，你应该能…" :items='["读懂 longest 里的三个 a 标注", "说出三条省略规则", "写出带引用字段的 struct 及其 impl", "解释 T: \x27static 的真实含义", "识别并修好过度约束"]' />
+<CheckList id="lifetime-ann-check" title="学完本节，你应该能…" :items='["读懂 longest 里的三个 &#39;a 标注", "说出三条省略规则", "写出带引用字段的 struct 及其 impl", "解释 T: &#39;static 的真实含义", "识别并修好过度约束"]' />
 
 [上一讲：生命周期直觉 →](/core/lifetime.md) · [下一讲：struct、impl 与方法 →](/core/struct-enum.md)

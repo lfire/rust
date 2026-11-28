@@ -17,9 +17,16 @@ description: 用 struct + enum + serde + JSON 文件，做出一个数据能存�
 - 「读文件 → 改内存 → 写回文件」的经典模式与原子写入
 - clap 的子命令（add / list / done / rm）
 
+先在终端里 `cargo new todo-cli && cd todo-cli`，再按下面的 `Cargo.toml` 装依赖；把「完整代码（核心部分）」整段放进 `src/main.rs`，本讲所有命令都在这个目录执行。
+
 ## 依赖
 
 ```toml
+[package]
+name = "todo-cli"
+version = "0.1.0"
+edition = "2021"
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
